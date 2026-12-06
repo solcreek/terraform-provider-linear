@@ -1,0 +1,30 @@
+# Binaries & build artifacts
+terraform-provider-linear
+terraform-provider-linear_*
+dist/
+*.exe
+
+# OpenTofu / Terraform state & local files
+.terraform/
+.tofu/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Go test & coverage
+*.out
+coverage.txt
+*.test
+
+# OS & editor
+.DS_Store
+.idea/
+.vscode/
