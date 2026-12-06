@@ -106,6 +106,17 @@ query TeamsByKey($key: String!) {
   }
 }`
 
+	QueryTeams = `
+query Teams($first: Int, $after: String) {
+  teams(first: $first, after: $after) {
+    nodes {` + teamFields + `    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}`
+
 	QueryWorkflowState = `
 query WorkflowState($id: String!) {
   workflowState(id: $id) {` + workflowStateFields + `  }
@@ -235,6 +246,7 @@ var AllDocuments = map[string]string{
 	"QueryOrganization":            QueryOrganization,
 	"QueryTeam":                    QueryTeam,
 	"QueryTeamsByKey":              QueryTeamsByKey,
+	"QueryTeams":                   QueryTeams,
 	"QueryWorkflowState":           QueryWorkflowState,
 	"QueryWorkflowStates":          QueryWorkflowStates,
 	"QueryIssueLabel":              QueryIssueLabel,

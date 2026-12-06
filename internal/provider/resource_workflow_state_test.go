@@ -132,6 +132,51 @@ resource "linear_workflow_state" "triage" {
 				ImportStateId:     "ENG:Verification",
 				ImportStateVerify: true,
 			},
+			// Regression: fractional position (e.g. Linear midpoint 1922.44) has zero-diff plan and clean import
+			{
+				Config: provCfg + `
+resource "linear_team" "eng" {
+  name           = "Engineering"
+  key            = "ENG"
+  triage_enabled = true
+}
+
+resource "linear_workflow_state" "qa_review" {
+  team_id     = linear_team.eng.id
+  name        = "Verification"
+  type        = "started"
+  color       = "#27ae60"
+  description = "Updated description"
+  position    = 1922.44
+}
+
+resource "linear_workflow_state" "in_progress" {
+  team_id        = linear_team.eng.id
+  name           = "In Progress"
+  type           = "started"
+  color          = "#f2c94c"
+  description    = "Adopted default started state"
+  adopt_existing = true
+}
+
+resource "linear_workflow_state" "triage" {
+  team_id        = linear_team.eng.id
+  name           = "Triage"
+  type           = "triage"
+  color          = "#eb5757"
+  description    = "Adopted default triage state"
+  adopt_existing = true
+}
+`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("linear_workflow_state.qa_review", "position", "1922.44"),
+				),
+			},
+			{
+				ResourceName:      "linear_workflow_state.qa_review",
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
 		},
 	})
 }

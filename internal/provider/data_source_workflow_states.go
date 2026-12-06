@@ -26,12 +26,12 @@ type workflowStatesDataSource struct {
 }
 
 type workflowStateItemModel struct {
-	ID          types.String  `tfsdk:"id"`
-	Name        types.String  `tfsdk:"name"`
-	Type        types.String  `tfsdk:"type"`
-	Color       types.String  `tfsdk:"color"`
-	Description types.String  `tfsdk:"description"`
-	Position    types.Float64 `tfsdk:"position"`
+	ID          types.String `tfsdk:"id"`
+	Name        types.String `tfsdk:"name"`
+	Type        types.String `tfsdk:"type"`
+	Color       types.String `tfsdk:"color"`
+	Description types.String `tfsdk:"description"`
+	Position    types.Number `tfsdk:"position"`
 }
 
 type workflowStatesDataSourceModel struct {
@@ -84,7 +84,7 @@ func (d *workflowStatesDataSource) Schema(_ context.Context, _ datasource.Schema
 						"description": schema.StringAttribute{
 							Computed: true,
 						},
-						"position": schema.Float64Attribute{
+						"position": schema.NumberAttribute{
 							Computed: true,
 						},
 					},
@@ -139,7 +139,7 @@ func (d *workflowStatesDataSource) Read(ctx context.Context, req datasource.Read
 			Type:        types.StringValue(st.Type),
 			Color:       types.StringValue(st.Color),
 			Description: stringOrNull(st.Description),
-			Position:    types.Float64Value(st.Position),
+			Position:    decimalNumberValue(st.Position),
 		})
 	}
 

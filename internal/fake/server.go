@@ -214,6 +214,22 @@ func (s *Server) dispatch(query string, vars map[string]any) (any, *fakeError) {
 		sort.Slice(nodes, func(i, j int) bool { return nodes[i].ID < nodes[j].ID })
 		return map[string]any{"teams": map[string]any{"nodes": nodes}}, nil
 
+	case strings.Contains(query, "query Teams("):
+		var nodes []linear.Team
+		for _, t := range s.teams {
+			if t.ArchivedAt == nil {
+				nodes = append(nodes, *cloneTeam(t))
+			}
+		}
+		sort.Slice(nodes, func(i, j int) bool { return nodes[i].ID < nodes[j].ID })
+		page, pageInfo := paginate(nodes, vars)
+		return map[string]any{
+			"teams": map[string]any{
+				"nodes":    page,
+				"pageInfo": pageInfo,
+			},
+		}, nil
+
 	case strings.Contains(query, "mutation TeamCreate("):
 		input, _ := vars["input"].(map[string]any)
 		copyFrom, _ := vars["copySettingsFromTeamId"].(string)

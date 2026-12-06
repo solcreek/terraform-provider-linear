@@ -162,6 +162,7 @@ func (p *LinearProvider) DataSources(_ context.Context) []func() datasource.Data
 	return []func() datasource.DataSource{
 		NewOrganizationDataSource,
 		NewTeamDataSource,
+		NewTeamsDataSource,
 		NewWorkflowStatesDataSource,
 		NewLabelsDataSource,
 	}

@@ -320,6 +320,34 @@ func (c *Client) GetTeamByKey(ctx context.Context, key string) (*Team, error) {
 	return nil, fmt.Errorf("%w: team with key %q", ErrNotFound, key)
 }
 
+// ListTeams lists all teams in the workspace, handling cursor pagination.
+func (c *Client) ListTeams(ctx context.Context) ([]Team, error) {
+	var all []Team
+	var after *string
+
+	for {
+		vars := map[string]any{"first": 100}
+		if after != nil {
+			vars["after"] = *after
+		}
+		var data struct {
+			Teams struct {
+				Nodes    []Team   `json:"nodes"`
+				PageInfo PageInfo `json:"pageInfo"`
+			} `json:"teams"`
+		}
+		if err := c.Do(ctx, QueryTeams, vars, &data); err != nil {
+			return nil, err
+		}
+		all = append(all, data.Teams.Nodes...)
+		if !data.Teams.PageInfo.HasNextPage || data.Teams.PageInfo.EndCursor == nil {
+			break
+		}
+		after = data.Teams.PageInfo.EndCursor
+	}
+	return all, nil
+}
+
 // CreateTeam creates a new Linear team.
 func (c *Client) CreateTeam(ctx context.Context, input map[string]any, copyFromTeamID *string) (*Team, error) {
 	vars := map[string]any{"input": input}

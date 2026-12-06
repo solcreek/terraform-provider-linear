@@ -11,7 +11,8 @@ The **linear** provider (`solcreek/linear`) manages Linear workspace governance 
 - Teams (`linear_team`), including cycles, triage, estimation, sub-team inheritance, AI summaries, and Business/Enterprise `security_settings`
 - Workflow states (`linear_workflow_state`), including adopting Linear's auto-seeded default states (`adopt_existing = true`)
 - Workspace-wide and team-scoped labels & label groups (`linear_workspace_label`, `linear_team_label`)
-- Read-only data sources (`linear_organization`, `linear_team`, `linear_workflow_states`, `linear_labels`)
+- Read-only data sources (`linear_organization`, `linear_team`, `linear_teams`, `linear_workflow_states`, `linear_labels`)
+- Full declarative `import {}` support with human-readable IDs (see [Importing an Existing Linear Workspace](guides/importing-existing-workspace.md))
 
 ## Example Usage
 

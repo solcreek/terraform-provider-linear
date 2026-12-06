@@ -18,8 +18,11 @@ OpenTofu-first Infrastructure as Code (IaC) provider for [Linear](https://linear
 ### Data Sources
 - `linear_organization`
 - `linear_team` (lookup by `id` or `key`)
+- `linear_teams` (list all active teams in the workspace)
 - `linear_workflow_states` (filter by `team_id`, `type`, `name`)
 - `linear_labels` (filter by `team_id` or `workspace_only`)
+
+See [docs/guides/importing-existing-workspace.md](docs/guides/importing-existing-workspace.md) for the `import {}` + `tofu plan -generate-config-out` onboarding workflow.
 
 ## Quick Start (OpenTofu)
 

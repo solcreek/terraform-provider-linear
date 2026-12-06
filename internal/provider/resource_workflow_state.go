@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/numberplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -33,17 +34,17 @@ type workflowStateResource struct {
 }
 
 type workflowStateResourceModel struct {
-	ID              types.String  `tfsdk:"id"`
-	TeamID          types.String  `tfsdk:"team_id"`
-	Name            types.String  `tfsdk:"name"`
-	Type            types.String  `tfsdk:"type"`
-	Color           types.String  `tfsdk:"color"`
-	Description     types.String  `tfsdk:"description"`
-	Position        types.Float64 `tfsdk:"position"`
-	AdoptExisting   types.Bool    `tfsdk:"adopt_existing"`
-	InheritedFromID types.String  `tfsdk:"inherited_from_id"`
-	CreatedAt       types.String  `tfsdk:"created_at"`
-	UpdatedAt       types.String  `tfsdk:"updated_at"`
+	ID              types.String `tfsdk:"id"`
+	TeamID          types.String `tfsdk:"team_id"`
+	Name            types.String `tfsdk:"name"`
+	Type            types.String `tfsdk:"type"`
+	Color           types.String `tfsdk:"color"`
+	Description     types.String `tfsdk:"description"`
+	Position        types.Number `tfsdk:"position"`
+	AdoptExisting   types.Bool   `tfsdk:"adopt_existing"`
+	InheritedFromID types.String `tfsdk:"inherited_from_id"`
+	CreatedAt       types.String `tfsdk:"created_at"`
+	UpdatedAt       types.String `tfsdk:"updated_at"`
 }
 
 func (r *workflowStateResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -91,10 +92,13 @@ func (r *workflowStateResource) Schema(_ context.Context, _ resource.SchemaReque
 				MarkdownDescription: "Optional description of the workflow state.",
 				Optional:            true,
 			},
-			"position": schema.Float64Attribute{
+			"position": schema.NumberAttribute{
 				MarkdownDescription: "Relative sort position within the state's type group.",
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers: []planmodifier.Number{
+					numberplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"adopt_existing": schema.BoolAttribute{
 				MarkdownDescription: "If `true`, adopts an existing active workflow state on the team matching `(name, type)` (such as default states seeded when a team is created) and updates its color, description, and position. On destroy, adopted states are released from OpenTofu state without archiving them in Linear.",
@@ -105,6 +109,9 @@ func (r *workflowStateResource) Schema(_ context.Context, _ resource.SchemaReque
 			"inherited_from_id": schema.StringAttribute{
 				MarkdownDescription: "Parent team workflow state UUID if inherited.",
 				Computed:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"created_at": schema.StringAttribute{
 				MarkdownDescription: "RFC3339 creation timestamp.",
@@ -153,8 +160,8 @@ func (r *workflowStateResource) Create(ctx context.Context, req resource.CreateR
 				if !plan.Description.IsNull() && !plan.Description.IsUnknown() {
 					updateInput["description"] = plan.Description.ValueString()
 				}
-				if !plan.Position.IsNull() && !plan.Position.IsUnknown() {
-					updateInput["position"] = plan.Position.ValueFloat64()
+				if pos, ok := numberToFloat64(plan.Position); ok {
+					updateInput["position"] = pos
 				}
 				updated, err := r.client.UpdateWorkflowState(ctx, st.ID, updateInput)
 				if err != nil {
@@ -184,7 +191,9 @@ func (r *workflowStateResource) Create(ctx context.Context, req resource.CreateR
 		"color":  plan.Color.ValueString(),
 	}
 	setStringIfKnown(input, "description", plan.Description)
-	setFloat64IfKnown(input, "position", plan.Position)
+	if pos, ok := numberToFloat64(plan.Position); ok {
+		input["position"] = pos
+	}
 
 	created, err := r.client.CreateWorkflowState(ctx, input)
 	if err != nil {
@@ -237,7 +246,11 @@ func (r *workflowStateResource) Update(ctx context.Context, req resource.UpdateR
 	setStringUpdate(input, "name", plan.Name, state.Name)
 	setStringUpdate(input, "color", plan.Color, state.Color)
 	setNullableStringUpdate(input, "description", plan.Description, state.Description)
-	setFloat64Update(input, "position", plan.Position, state.Position)
+	if !plan.Position.IsUnknown() && !plan.Position.IsNull() && !plan.Position.Equal(state.Position) {
+		if pos, ok := numberToFloat64(plan.Position); ok {
+			input["position"] = pos
+		}
+	}
 
 	var ws *linear.WorkflowState
 	var err error
@@ -330,7 +343,7 @@ func mapWorkflowStateToModel(ws *linear.WorkflowState, m *workflowStateResourceM
 	m.Type = types.StringValue(ws.Type)
 	m.Color = types.StringValue(ws.Color)
 	m.Description = stringOrNull(ws.Description)
-	m.Position = types.Float64Value(ws.Position)
+	m.Position = decimalNumberValue(ws.Position)
 	m.InheritedFromID = refIDOrNull(ws.InheritedFrom)
 	m.CreatedAt = types.StringValue(ws.CreatedAt)
 	m.UpdatedAt = types.StringValue(ws.UpdatedAt)

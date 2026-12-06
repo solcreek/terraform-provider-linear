@@ -2,7 +2,9 @@ package provider
 
 import (
 	"fmt"
+	"math/big"
 	"regexp"
+	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -65,4 +67,21 @@ func refIDOrNull(r *linear.Ref) types.String {
 		return types.StringNull()
 	}
 	return types.StringValue(r.ID)
+}
+
+func decimalNumberValue(f float64) types.Number {
+	s := strconv.FormatFloat(f, 'f', -1, 64)
+	bf, _, err := big.ParseFloat(s, 10, 512, big.ToNearestEven)
+	if err != nil {
+		return types.NumberValue(big.NewFloat(f))
+	}
+	return types.NumberValue(bf)
+}
+
+func numberToFloat64(n types.Number) (float64, bool) {
+	if n.IsNull() || n.IsUnknown() || n.ValueBigFloat() == nil {
+		return 0, false
+	}
+	f, _ := n.ValueBigFloat().Float64()
+	return f, true
 }
