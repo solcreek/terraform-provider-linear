@@ -274,7 +274,7 @@ func backoffDuration(attempt int) time.Duration {
 	return d
 }
 
-// GetOrganization fetches the authenticated Linear workspace metadata.
+// GetOrganization fetches the authenticated Linear workspace metadata and settings.
 func (c *Client) GetOrganization(ctx context.Context) (*Organization, error) {
 	var data struct {
 		Organization *Organization `json:"organization"`
@@ -286,6 +286,23 @@ func (c *Client) GetOrganization(ctx context.Context) (*Organization, error) {
 		return nil, ErrNotFound
 	}
 	return data.Organization, nil
+}
+
+// UpdateOrganization updates global Linear workspace settings.
+func (c *Client) UpdateOrganization(ctx context.Context, input map[string]any) (*Organization, error) {
+	var data struct {
+		OrganizationUpdate struct {
+			Success      bool          `json:"success"`
+			Organization *Organization `json:"organization"`
+		} `json:"organizationUpdate"`
+	}
+	if err := c.Do(ctx, MutationOrganizationUpdate, map[string]any{"input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.OrganizationUpdate.Success || data.OrganizationUpdate.Organization == nil {
+		return nil, errors.New("organizationUpdate returned success=false")
+	}
+	return data.OrganizationUpdate.Organization, nil
 }
 
 // GetTeam fetches a single team by UUID.
@@ -1291,6 +1308,97 @@ func (c *Client) DeleteCustomerTier(ctx context.Context, id string) error {
 	}
 	if !data.CustomerTierDelete.Success {
 		return errors.New("customerTierDelete returned success=false")
+	}
+	return nil
+}
+
+// GetCustomView fetches a custom view by UUID.
+func (c *Client) GetCustomView(ctx context.Context, id string) (*CustomView, error) {
+	var data struct {
+		CustomView *CustomView `json:"customView"`
+	}
+	if err := c.Do(ctx, QueryCustomView, map[string]any{"id": id}, &data); err != nil {
+		return nil, err
+	}
+	if data.CustomView == nil {
+		return nil, ErrNotFound
+	}
+	return data.CustomView, nil
+}
+
+// ListCustomViews lists all custom views with cursor pagination.
+func (c *Client) ListCustomViews(ctx context.Context) ([]CustomView, error) {
+	var all []CustomView
+	var after *string
+	for {
+		vars := map[string]any{"first": 100}
+		if after != nil {
+			vars["after"] = *after
+		}
+		var data struct {
+			CustomViews struct {
+				Nodes    []CustomView `json:"nodes"`
+				PageInfo PageInfo     `json:"pageInfo"`
+			} `json:"customViews"`
+		}
+		if err := c.Do(ctx, QueryCustomViews, vars, &data); err != nil {
+			return nil, err
+		}
+		all = append(all, data.CustomViews.Nodes...)
+		if !data.CustomViews.PageInfo.HasNextPage || data.CustomViews.PageInfo.EndCursor == nil {
+			break
+		}
+		after = data.CustomViews.PageInfo.EndCursor
+	}
+	return all, nil
+}
+
+// CreateCustomView creates a custom view.
+func (c *Client) CreateCustomView(ctx context.Context, input map[string]any) (*CustomView, error) {
+	var data struct {
+		CustomViewCreate struct {
+			Success    bool        `json:"success"`
+			CustomView *CustomView `json:"customView"`
+		} `json:"customViewCreate"`
+	}
+	if err := c.Do(ctx, MutationCustomViewCreate, map[string]any{"input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.CustomViewCreate.Success || data.CustomViewCreate.CustomView == nil {
+		return nil, errors.New("customViewCreate returned success=false")
+	}
+	return data.CustomViewCreate.CustomView, nil
+}
+
+// UpdateCustomView updates a custom view by UUID.
+func (c *Client) UpdateCustomView(ctx context.Context, id string, input map[string]any) (*CustomView, error) {
+	var data struct {
+		CustomViewUpdate struct {
+			Success    bool        `json:"success"`
+			CustomView *CustomView `json:"customView"`
+		} `json:"customViewUpdate"`
+	}
+	if err := c.Do(ctx, MutationCustomViewUpdate, map[string]any{"id": id, "input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.CustomViewUpdate.Success || data.CustomViewUpdate.CustomView == nil {
+		return nil, errors.New("customViewUpdate returned success=false")
+	}
+	return data.CustomViewUpdate.CustomView, nil
+}
+
+// DeleteCustomView deletes a custom view by UUID.
+func (c *Client) DeleteCustomView(ctx context.Context, id string) error {
+	var data struct {
+		CustomViewDelete struct {
+			Success bool `json:"success"`
+		} `json:"customViewDelete"`
+	}
+	if err := c.Do(ctx, MutationCustomViewDelete, map[string]any{"id": id}, &data); err != nil {
+		return err
+	}
+	if !data.CustomViewDelete.Success {
+		return errors.New("customViewDelete returned success=false")
 	}
 	return nil
 }

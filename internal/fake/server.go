@@ -31,6 +31,7 @@ type Server struct {
 	projectStatuses  map[string]*linear.ProjectStatus
 	customerStatuses map[string]*linear.CustomerStatus
 	customerTiers    map[string]*linear.CustomerTier
+	customViews      map[string]*linear.CustomView
 	seq              int
 	clock            time.Time
 	HTTPServer       *httptest.Server
@@ -43,15 +44,39 @@ type Server struct {
 // Note: Call Start() to bind a local HTTP listener if making real HTTP requests.
 func New() *Server {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	branchFmt := "feature/{issueIdentifier}-{issueTitle}"
 	s := &Server{
 		org: linear.Organization{
-			ID:          "11111111-1111-4111-8111-111111111111",
-			Name:        "Solcreek Workspace",
-			URLKey:      "solcreek",
-			SAMLEnabled: true,
-			SCIMEnabled: false,
-			CreatedAt:   now.Format(time.RFC3339),
-			UpdatedAt:   now.Format(time.RFC3339),
+			ID:                             "11111111-1111-4111-8111-111111111111",
+			Name:                           "Solcreek Workspace",
+			URLKey:                         "solcreek",
+			GitBranchFormat:                &branchFmt,
+			GitLinkbackMessagesEnabled:     true,
+			GitPublicLinkbackMessagesEnabled: false,
+			GitLinkbackDescriptionsEnabled: true,
+			SuggestedBranchNameEnabled:     true,
+			PullRequestIssueMode:           "suggest",
+			PullRequestTourEnabled:         true,
+			CustomersEnabled:               true,
+			RoadmapEnabled:                 true,
+			FeedEnabled:                    true,
+			AIDiscussionSummariesEnabled:   true,
+			AIThreadSummariesEnabled:       true,
+			AITelemetryEnabled:             false,
+			GeneratedUpdatesEnabled:        true,
+			FiscalYearStartMonth:           0,
+			WorkingDays:                    []float64{1, 2, 3, 4, 5},
+			ProjectUpdateRemindersDay:      "Friday",
+			ProjectUpdateRemindersHour:     14,
+			InitiativeUpdateRemindersDay:   "Friday",
+			InitiativeUpdateRemindersHour:  14,
+			SlackAutoCreateProjectChannel:  false,
+			SlackProjectChannelPrefix:      "p-",
+			SlackProjectChannelsEnabled:    false,
+			SAMLEnabled:                    true,
+			SCIMEnabled:                    false,
+			CreatedAt:                      now.Format(time.RFC3339),
+			UpdatedAt:                      now.Format(time.RFC3339),
 		},
 		teams:            make(map[string]*linear.Team),
 		states:           make(map[string]*linear.WorkflowState),
@@ -64,6 +89,7 @@ func New() *Server {
 		projectStatuses:  make(map[string]*linear.ProjectStatus),
 		customerStatuses: make(map[string]*linear.CustomerStatus),
 		customerTiers:    make(map[string]*linear.CustomerTier),
+		customViews:      make(map[string]*linear.CustomView),
 		clock:            now,
 	}
 	// Seed one default team so deleting a newly created test team never hits "last active team" unless intended.
@@ -428,6 +454,9 @@ func (s *Server) dispatch(query string, vars map[string]any) (any, *fakeError) {
 	}
 
 	if data, ferr, handled := s.dispatchPhase2Locked(query, vars); handled {
+		return data, ferr
+	}
+	if data, ferr, handled := s.dispatchPhase3Locked(query, vars); handled {
 		return data, ferr
 	}
 

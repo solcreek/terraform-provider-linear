@@ -18,6 +18,8 @@ OpenTofu-first Infrastructure as Code (IaC) provider for [Linear](https://linear
 - `linear_template` — Workspace and team templates (`issue`, `project`, `document`, `releaseNote`) with semantic JSON comparison.
 - `linear_project_status` — Custom project lifecycle statuses.
 - `linear_customer_status` & `linear_customer_tier` — Customer lifecycle statuses and tiers.
+- `linear_custom_view` — Shared/personal saved views (`filter_data`, `project_filter_data`, `initiative_filter_data`, `feed_item_filter_data`) with semantic JSON comparison.
+- `linear_workspace_settings` — Global workspace settings (Git branch format, linkbacks, working days, update reminders, AI toggles, Customers, Slack channel defaults).
 - `linear_workspace_label` — Workspace-wide labels and label groups (`is_group`, `group_type`, `parent_id`, `retired`, `replace_team_labels`).
 - `linear_team_label` — Team-scoped labels and label groups (`team_id`, `is_group`, `group_type`, `parent_id`, `retired`).
 
@@ -97,4 +99,4 @@ LINEAR_API_KEY="lin_api_..." make testacc-live
 
 ## Roadmap
 
-- **Phase 3 (Workspace & Views)**: `linear_custom_view`, `linear_git_automation_target_branch`, `linear_triage_responsibility`, `linear_workspace_settings`, `linear_initiative`, `linear_project` (with explicit UI-drift safeguards)
+- **Future / Optional**: `linear_git_automation_target_branch`, `linear_triage_responsibility`, `linear_initiative`, `linear_project` (with explicit UI-drift safeguards)

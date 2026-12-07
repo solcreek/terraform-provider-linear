@@ -185,18 +185,74 @@ const customerTierFields = `
   updatedAt
 `
 
+const organizationFields = `
+  id
+  name
+  urlKey
+  logoUrl
+  gitBranchFormat
+  gitLinkbackMessagesEnabled
+  gitPublicLinkbackMessagesEnabled
+  gitLinkbackDescriptionsEnabled
+  suggestedBranchNameEnabled
+  pullRequestIssueMode
+  pullRequestTourEnabled
+  customersEnabled
+  roadmapEnabled
+  feedEnabled
+  aiDiscussionSummariesEnabled
+  aiThreadSummariesEnabled
+  aiTelemetryEnabled
+  generatedUpdatesEnabled
+  restrictAgentInvocationToMembers
+  fiscalYearStartMonth
+  workingDays
+  projectUpdateReminderFrequencyInWeeks
+  projectUpdateRemindersDay
+  projectUpdateRemindersHour
+  initiativeUpdateReminderFrequencyInWeeks
+  initiativeUpdateRemindersDay
+  initiativeUpdateRemindersHour
+  slackAutoCreateProjectChannel
+  slackProjectChannelPrefix
+  slackProjectChannelsEnabled
+  samlEnabled
+  scimEnabled
+  createdAt
+  updatedAt
+`
+
+const customViewFields = `
+  id
+  name
+  description
+  icon
+  color
+  shared
+  modelName
+  slugId
+  filterData
+  projectFilterData
+  initiativeFilterData
+  feedItemFilterData
+  team { id }
+  owner { id }
+  archivedAt
+  createdAt
+  updatedAt
+`
+
 const (
 	QueryOrganization = `
 query Organization {
-  organization {
-    id
-    name
-    urlKey
-    logoUrl
-    samlEnabled
-    scimEnabled
-    createdAt
-    updatedAt
+  organization {` + organizationFields + `  }
+}`
+
+	MutationOrganizationUpdate = `
+mutation OrganizationUpdate($input: OrganizationUpdateInput!) {
+  organizationUpdate(input: $input) {
+    success
+    organization {` + organizationFields + `    }
   }
 }`
 
@@ -636,11 +692,52 @@ mutation CustomerTierDelete($id: String!) {
     entityId
   }
 }`
+
+	QueryCustomView = `
+query CustomView($id: String!) {
+  customView(id: $id) {` + customViewFields + `  }
+}`
+
+	QueryCustomViews = `
+query CustomViews($first: Int, $after: String) {
+  customViews(first: $first, after: $after) {
+    nodes {` + customViewFields + `    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}`
+
+	MutationCustomViewCreate = `
+mutation CustomViewCreate($input: CustomViewCreateInput!) {
+  customViewCreate(input: $input) {
+    success
+    customView {` + customViewFields + `    }
+  }
+}`
+
+	MutationCustomViewUpdate = `
+mutation CustomViewUpdate($id: String!, $input: CustomViewUpdateInput!) {
+  customViewUpdate(id: $id, input: $input) {
+    success
+    customView {` + customViewFields + `    }
+  }
+}`
+
+	MutationCustomViewDelete = `
+mutation CustomViewDelete($id: String!) {
+  customViewDelete(id: $id) {
+    success
+    entityId
+  }
+}`
 )
 
 // AllDocuments maps every GraphQL operation name to its document for schema validation tests.
 var AllDocuments = map[string]string{
 	"QueryOrganization":                QueryOrganization,
+	"MutationOrganizationUpdate":       MutationOrganizationUpdate,
 	"QueryTeam":                        QueryTeam,
 	"QueryTeamsByKey":                  QueryTeamsByKey,
 	"QueryTeams":                       QueryTeams,
@@ -695,4 +792,9 @@ var AllDocuments = map[string]string{
 	"MutationCustomerTierCreate":       MutationCustomerTierCreate,
 	"MutationCustomerTierUpdate":       MutationCustomerTierUpdate,
 	"MutationCustomerTierDelete":       MutationCustomerTierDelete,
+	"QueryCustomView":                  QueryCustomView,
+	"QueryCustomViews":                 QueryCustomViews,
+	"MutationCustomViewCreate":         MutationCustomViewCreate,
+	"MutationCustomViewUpdate":         MutationCustomViewUpdate,
+	"MutationCustomViewDelete":         MutationCustomViewDelete,
 }

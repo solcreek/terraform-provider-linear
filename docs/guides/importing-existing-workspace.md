@@ -23,6 +23,8 @@ Every resource in `solcreek/linear` supports OpenTofu's declarative `import {}` 
 | `linear_project_status` | `<status_name>` (e.g. `In Progress`) | Yes |
 | `linear_customer_status` | `<status_name>` (e.g. `Active`) | Yes |
 | `linear_customer_tier` | `<tier_name>` (e.g. `Pro`) | Yes |
+| `linear_custom_view` | `<view_name>` (e.g. `Daily New Issues`) | Yes |
+| `linear_workspace_settings` | `default` or `<url_key>` (e.g. `kaik`) | Yes |
 
 ## Recommended Onboarding Workflow
 

@@ -162,6 +162,8 @@ func (p *LinearProvider) Resources(_ context.Context) []func() resource.Resource
 		NewProjectStatusResource,
 		NewCustomerStatusResource,
 		NewCustomerTierResource,
+		NewCustomViewResource,
+		NewWorkspaceSettingsResource,
 	}
 }
 

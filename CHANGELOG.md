@@ -8,9 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Resources: `linear_team_membership`, `linear_git_automation_state`, `linear_webhook`, `linear_template` (with semantic JSON `template_data` comparison), `linear_project_status`, `linear_customer_status`, and `linear_customer_tier`.
+- Resources: `linear_team_membership`, `linear_git_automation_state`, `linear_webhook`, `linear_template` (with semantic JSON `template_data` comparison), `linear_project_status`, `linear_customer_status`, `linear_customer_tier`, `linear_custom_view`, and `linear_workspace_settings`.
 - Data sources: `linear_user` (lookup by `id` or `email`) and `linear_users`.
-- Import support for all new resources (`<team_key>:<email>`, `<team_key>:<event>`, status/tier names, and UUIDs).
+- Import support for all new resources (`<team_key>:<email>`, `<team_key>:<event>`, view/status/tier names, `"default"` / `<url_key>`, and UUIDs).
 
 ## [0.1.0] - 2026-12-06
 

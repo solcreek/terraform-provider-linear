@@ -13,6 +13,7 @@ The **linear** provider (`solcreek/linear`) manages Linear workspace governance 
 - Workflow states (`linear_workflow_state`), including adopting Linear's auto-seeded default states (`adopt_existing = true`)
 - Git automation rules (`linear_git_automation_state`)
 - Outbound webhooks (`linear_webhook`) and issue/project/document templates (`linear_template`)
+- Workspace settings (`linear_workspace_settings`) and shared custom views (`linear_custom_view`)
 - Project statuses (`linear_project_status`) and Customer statuses/tiers (`linear_customer_status`, `linear_customer_tier`)
 - Workspace-wide and team-scoped labels & label groups (`linear_workspace_label`, `linear_team_label`)
 - Read-only data sources (`linear_organization`, `linear_team`, `linear_teams`, `linear_workflow_states`, `linear_labels`, `linear_user`, `linear_users`)

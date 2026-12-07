@@ -13,16 +13,42 @@ type PageInfo struct {
 	EndCursor   *string `json:"endCursor"`
 }
 
-// Organization represents a Linear workspace.
+// Organization represents a Linear workspace and its global settings.
 type Organization struct {
-	ID          string  `json:"id"`
-	Name        string  `json:"name"`
-	URLKey      string  `json:"urlKey"`
-	LogoURL     *string `json:"logoUrl"`
-	SAMLEnabled bool    `json:"samlEnabled"`
-	SCIMEnabled bool    `json:"scimEnabled"`
-	CreatedAt   string  `json:"createdAt"`
-	UpdatedAt   string  `json:"updatedAt"`
+	ID                                     string    `json:"id"`
+	Name                                   string    `json:"name"`
+	URLKey                                 string    `json:"urlKey"`
+	LogoURL                                *string   `json:"logoUrl"`
+	GitBranchFormat                        *string   `json:"gitBranchFormat"`
+	GitLinkbackMessagesEnabled             bool      `json:"gitLinkbackMessagesEnabled"`
+	GitPublicLinkbackMessagesEnabled       bool      `json:"gitPublicLinkbackMessagesEnabled"`
+	GitLinkbackDescriptionsEnabled         bool      `json:"gitLinkbackDescriptionsEnabled"`
+	SuggestedBranchNameEnabled             bool      `json:"suggestedBranchNameEnabled"`
+	PullRequestIssueMode                   string    `json:"pullRequestIssueMode"`
+	PullRequestTourEnabled                 bool      `json:"pullRequestTourEnabled"`
+	CustomersEnabled                       bool      `json:"customersEnabled"`
+	RoadmapEnabled                         bool      `json:"roadmapEnabled"`
+	FeedEnabled                            bool      `json:"feedEnabled"`
+	AIDiscussionSummariesEnabled           bool      `json:"aiDiscussionSummariesEnabled"`
+	AIThreadSummariesEnabled               bool      `json:"aiThreadSummariesEnabled"`
+	AITelemetryEnabled                     bool      `json:"aiTelemetryEnabled"`
+	GeneratedUpdatesEnabled                bool      `json:"generatedUpdatesEnabled"`
+	RestrictAgentInvocationToMembers       *bool     `json:"restrictAgentInvocationToMembers"`
+	FiscalYearStartMonth                   float64   `json:"fiscalYearStartMonth"`
+	WorkingDays                            []float64 `json:"workingDays"`
+	ProjectUpdateReminderFrequencyInWeeks  *float64  `json:"projectUpdateReminderFrequencyInWeeks"`
+	ProjectUpdateRemindersDay              string    `json:"projectUpdateRemindersDay"`
+	ProjectUpdateRemindersHour             float64   `json:"projectUpdateRemindersHour"`
+	InitiativeUpdateReminderFrequencyInWeeks *float64 `json:"initiativeUpdateReminderFrequencyInWeeks"`
+	InitiativeUpdateRemindersDay           string    `json:"initiativeUpdateRemindersDay"`
+	InitiativeUpdateRemindersHour          float64   `json:"initiativeUpdateRemindersHour"`
+	SlackAutoCreateProjectChannel          bool      `json:"slackAutoCreateProjectChannel"`
+	SlackProjectChannelPrefix              string    `json:"slackProjectChannelPrefix"`
+	SlackProjectChannelsEnabled            bool      `json:"slackProjectChannelsEnabled"`
+	SAMLEnabled                            bool      `json:"samlEnabled"`
+	SCIMEnabled                            bool      `json:"scimEnabled"`
+	CreatedAt                              string    `json:"createdAt"`
+	UpdatedAt                              string    `json:"updatedAt"`
 }
 
 // TeamSecuritySettings represents role-based security restrictions on a team.
@@ -234,4 +260,25 @@ type CustomerTier struct {
 	ArchivedAt  *string `json:"archivedAt"`
 	CreatedAt   string  `json:"createdAt"`
 	UpdatedAt   string  `json:"updatedAt"`
+}
+
+// CustomView represents a Linear saved custom view for issues, projects, initiatives, or feed items.
+type CustomView struct {
+	ID                   string          `json:"id"`
+	Name                 string          `json:"name"`
+	Description          *string         `json:"description"`
+	Icon                 *string         `json:"icon"`
+	Color                *string         `json:"color"`
+	Shared               bool            `json:"shared"`
+	ModelName            string          `json:"modelName"`
+	SlugID               string          `json:"slugId"`
+	FilterData           json.RawMessage `json:"filterData"`
+	ProjectFilterData    json.RawMessage `json:"projectFilterData"`
+	InitiativeFilterData json.RawMessage `json:"initiativeFilterData"`
+	FeedItemFilterData   json.RawMessage `json:"feedItemFilterData"`
+	Team                 *Ref            `json:"team"`
+	Owner                *Ref            `json:"owner"`
+	ArchivedAt           *string         `json:"archivedAt"`
+	CreatedAt            string          `json:"createdAt"`
+	UpdatedAt            string          `json:"updatedAt"`
 }

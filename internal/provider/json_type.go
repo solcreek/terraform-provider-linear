@@ -136,3 +136,10 @@ func decodeTemplateData(raw json.RawMessage) (normalizedJSONValue, error) {
 	}
 	return normalizedJSONValue{basetypes.NewStringValue(string(canon))}, nil
 }
+
+func decodeOptionalJSON(raw json.RawMessage) (normalizedJSONValue, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return normalizedJSONValue{basetypes.NewStringNull()}, nil
+	}
+	return decodeTemplateData(raw)
+}
