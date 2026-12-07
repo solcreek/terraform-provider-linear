@@ -7,10 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
 ### Added
-- Resources: `linear_team_membership`, `linear_git_automation_state`, `linear_webhook`, `linear_template` (with semantic JSON `template_data` comparison), `linear_project_status`, `linear_customer_status`, `linear_customer_tier`, `linear_custom_view`, and `linear_workspace_settings`.
-- Data sources: `linear_user` (lookup by `id` or `email`) and `linear_users`.
-- Import support for all new resources (`<team_key>:<email>`, `<team_key>:<event>`, view/status/tier names, `"default"` / `<url_key>`, and UUIDs).
+- **Team & Access Governance**: `linear_team_membership` resource and `linear_user` / `linear_users` data sources (lookup by `id` or `email`, optional `include_disabled` / `include_guests` filters).
+- **Automation & Integrations**: `linear_git_automation_state` (`draft`, `start`, `review`, `mergeable`, `merge`) and `linear_webhook` (team-scoped or `all_public_teams`, with HMAC secret support).
+- **Templates & Views**: `linear_template` (`issue`, `project`, `document`, `releaseNote`) and `linear_custom_view` (`filter_data`, `project_filter_data`, `initiative_filter_data`, `feed_item_filter_data`), both with semantic JSON equality so key ordering differences do not cause OpenTofu drift.
+- **Project & Customer Taxonomies**: `linear_project_status`, `linear_customer_status`, and `linear_customer_tier` with exact decimal `position` support.
+- **Workspace Governance**: `linear_workspace_settings` singleton resource managing Git branch format, linkbacks, Customers, Roadmaps, Feed, AI summaries, working days, update reminders, and Slack project channel defaults.
+- **Import & Schema Coverage**: Declarative `import {}` support across all 9 new resources (`<team_key>:<email>`, `<team_key>:<event>`, view/status/tier names, `"default"` / `<url_key>`, and UUIDs), 61 GraphQL documents validated against `graphql/schema.graphql`, fake Linear server handlers, and OpenTofu acceptance tests.
 
 ## [0.1.0] - 2026-12-06
 
@@ -20,3 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Data sources: `linear_organization`, `linear_team`, `linear_teams`, `linear_workflow_states`, and `linear_labels`.
 - Declarative `import {}` support with human-readable import IDs (`<team_key>`, `<team_key>:<state_name>`, `<label_name>`, `<team_key>:<label_name>`).
 - In-memory fake Linear GraphQL server (`internal/fake`) and OpenTofu v1.12.6 acceptance test suite.
+
+[unreleased]: https://github.com/solcreek/terraform-provider-linear/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/solcreek/terraform-provider-linear/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/solcreek/terraform-provider-linear/releases/tag/v0.1.0
