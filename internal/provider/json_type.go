@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/attr/xattr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
@@ -17,6 +18,10 @@ var (
 	_ basetypes.StringTypable                    = (*normalizedJSONType)(nil)
 	_ basetypes.StringValuableWithSemanticEquals = (*normalizedJSONValue)(nil)
 	_ xattr.ValidateableAttribute                = (*normalizedJSONValue)(nil)
+
+	_ basetypes.StringTypable                    = (*templateDataJSONType)(nil)
+	_ basetypes.StringValuableWithSemanticEquals = (*templateDataJSONValue)(nil)
+	_ xattr.ValidateableAttribute                = (*templateDataJSONValue)(nil)
 )
 
 type normalizedJSONType struct {
@@ -84,57 +89,221 @@ func (v normalizedJSONValue) StringSemanticEquals(_ context.Context, newValuable
 	if v.IsNull() || v.IsUnknown() || other.IsNull() || other.IsUnknown() {
 		return false, diags
 	}
-	var left, right any
-	if err := json.Unmarshal([]byte(v.ValueString()), &left); err != nil {
-		return false, diags
-	}
-	if err := json.Unmarshal([]byte(other.ValueString()), &right); err != nil {
-		return false, diags
-	}
-	return reflect.DeepEqual(left, right), diags
+	return jsonSemanticEquals(v.ValueString(), other.ValueString(), nil), diags
 }
 
 func (v normalizedJSONValue) ValidateAttribute(_ context.Context, req xattr.ValidateAttributeRequest, resp *xattr.ValidateAttributeResponse) {
+	validateJSONString(v.StringValue, req.Path, &resp.Diagnostics)
+}
+
+type templateDataJSONType struct {
+	basetypes.StringType
+}
+
+func (t templateDataJSONType) Equal(o attr.Type) bool {
+	_, ok := o.(templateDataJSONType)
+	return ok
+}
+
+func (t templateDataJSONType) String() string {
+	return "templateDataJSONType"
+}
+
+func (t templateDataJSONType) ValueFromString(_ context.Context, in basetypes.StringValue) (basetypes.StringValuable, diag.Diagnostics) {
+	return templateDataJSONValue{StringValue: in}, nil
+}
+
+func (t templateDataJSONType) ValueFromTerraform(ctx context.Context, in tftypes.Value) (attr.Value, error) {
+	return valueFromTerraformString(ctx, t.StringType, in, t.ValueFromString)
+}
+
+func (t templateDataJSONType) ValueType(_ context.Context) attr.Value {
+	return templateDataJSONValue{}
+}
+
+type templateDataJSONValue struct {
+	basetypes.StringValue
+}
+
+func (v templateDataJSONValue) Equal(o attr.Value) bool {
+	other, ok := o.(templateDataJSONValue)
+	if !ok {
+		return false
+	}
+	return v.StringValue.Equal(other.StringValue)
+}
+
+func (v templateDataJSONValue) Type(_ context.Context) attr.Type {
+	return templateDataJSONType{}
+}
+
+func (v templateDataJSONValue) StringSemanticEquals(_ context.Context, newValuable basetypes.StringValuable) (bool, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	other, ok := newValuable.(templateDataJSONValue)
+	if !ok {
+		return false, diags
+	}
+	if v.IsNull() || v.IsUnknown() || other.IsNull() || other.IsUnknown() {
+		return false, diags
+	}
+	return jsonSemanticEquals(v.ValueString(), other.ValueString(), stripRecurringLastRecurredAt), diags
+}
+
+func (v templateDataJSONValue) ValidateAttribute(_ context.Context, req xattr.ValidateAttributeRequest, resp *xattr.ValidateAttributeResponse) {
+	validateJSONString(v.StringValue, req.Path, &resp.Diagnostics)
+}
+
+func valueFromTerraformString(
+	ctx context.Context,
+	st basetypes.StringType,
+	in tftypes.Value,
+	conv func(context.Context, basetypes.StringValue) (basetypes.StringValuable, diag.Diagnostics),
+) (attr.Value, error) {
+	attrValue, err := st.ValueFromTerraform(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	strVal, ok := attrValue.(basetypes.StringValue)
+	if !ok {
+		return nil, fmt.Errorf("unexpected value type %T", attrValue)
+	}
+	val, diags := conv(ctx, strVal)
+	if diags.HasError() {
+		return nil, fmt.Errorf("error converting string value to custom JSON value")
+	}
+	return val, nil
+}
+
+func jsonSemanticEquals(leftStr, rightStr string, transform func(any) any) bool {
+	var left, right any
+	if err := json.Unmarshal([]byte(leftStr), &left); err != nil {
+		return false
+	}
+	if err := json.Unmarshal([]byte(rightStr), &right); err != nil {
+		return false
+	}
+	if transform != nil {
+		left = transform(left)
+		right = transform(right)
+	}
+	return reflect.DeepEqual(left, right)
+}
+
+func validateJSONString(v basetypes.StringValue, attrPath path.Path, diags *diag.Diagnostics) {
 	if v.IsNull() || v.IsUnknown() {
 		return
 	}
 	var parsed any
 	if err := json.Unmarshal([]byte(v.ValueString()), &parsed); err != nil {
-		resp.Diagnostics.AddAttributeError(
-			req.Path,
+		diags.AddAttributeError(
+			attrPath,
 			"Invalid JSON String",
 			fmt.Sprintf("Value must be valid JSON: %s", err.Error()),
 		)
 	}
 }
 
-// decodeTemplateData converts Linear's templateData (which may arrive as a JSON-encoded string or a JSON object)
-// into a canonical JSON string suitable for HCL / jsonencode comparison.
-func decodeTemplateData(raw json.RawMessage) (normalizedJSONValue, error) {
+// decodeRawJSONAny decodes Linear's JSON payload (which may arrive wire-encoded as a JSON string
+// or directly as a JSON object/array/value) into an untyped Go value.
+func decodeRawJSONAny(raw json.RawMessage) (any, error) {
 	if len(raw) == 0 || string(raw) == "null" {
-		return normalizedJSONValue{basetypes.NewStringValue("{}")}, nil
+		return map[string]any{}, nil
 	}
 	var asString string
 	if err := json.Unmarshal(raw, &asString); err == nil {
 		var parsed any
 		if err := json.Unmarshal([]byte(asString), &parsed); err != nil {
-			return normalizedJSONValue{}, fmt.Errorf("templateData string is not valid JSON: %w", err)
+			return nil, fmt.Errorf("templateData string is not valid JSON: %w", err)
 		}
-		canon, err := json.Marshal(parsed)
-		if err != nil {
-			return normalizedJSONValue{}, err
-		}
-		return normalizedJSONValue{basetypes.NewStringValue(string(canon))}, nil
+		return parsed, nil
 	}
 	var parsed any
 	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return normalizedJSONValue{}, fmt.Errorf("templateData is not valid JSON: %w", err)
+		return nil, fmt.Errorf("templateData is not valid JSON: %w", err)
+	}
+	return parsed, nil
+}
+
+// stripRecurringLastRecurredAt returns a shallow-cloned JSON object with schedule.lastRecurredAt removed,
+// without mutating the caller's map. Linear updates schedule.lastRecurredAt automatically each time a
+// recurringIssue template fires.
+func stripRecurringLastRecurredAt(v any) any {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return v
+	}
+	sched, ok := m["schedule"].(map[string]any)
+	if !ok {
+		return v
+	}
+	if _, hasLast := sched["lastRecurredAt"]; !hasLast {
+		return v
+	}
+
+	out := make(map[string]any, len(m))
+	for k, val := range m {
+		out[k] = val
+	}
+	schedCopy := make(map[string]any, len(sched))
+	for k, val := range sched {
+		if k == "lastRecurredAt" {
+			continue
+		}
+		schedCopy[k] = val
+	}
+	out["schedule"] = schedCopy
+	return out
+}
+
+// extractRecurringLastRecurredAt extracts Linear's live schedule.lastRecurredAt cursor from wire templateData.
+func extractRecurringLastRecurredAt(raw json.RawMessage) (any, bool) {
+	parsed, err := decodeRawJSONAny(raw)
+	if err != nil {
+		return nil, false
+	}
+	m, ok := parsed.(map[string]any)
+	if !ok {
+		return nil, false
+	}
+	sched, ok := m["schedule"].(map[string]any)
+	if !ok {
+		return nil, false
+	}
+	val, ok := sched["lastRecurredAt"]
+	if !ok || val == nil {
+		return nil, false
+	}
+	return val, true
+}
+
+// decodeTemplateData converts Linear's wire payload into a canonical JSON string suitable for HCL / jsonencode comparison.
+func decodeTemplateData(raw json.RawMessage) (normalizedJSONValue, error) {
+	parsed, err := decodeRawJSONAny(raw)
+	if err != nil {
+		return normalizedJSONValue{}, err
 	}
 	canon, err := json.Marshal(parsed)
 	if err != nil {
 		return normalizedJSONValue{}, err
 	}
 	return normalizedJSONValue{basetypes.NewStringValue(string(canon))}, nil
+}
+
+// decodeTemplateDataForType converts Linear's templateData into a canonical JSON string for linear_template,
+// stripping server-managed schedule.lastRecurredAt for recurringIssue templates.
+func decodeTemplateDataForType(raw json.RawMessage, tplType string) (templateDataJSONValue, error) {
+	parsed, err := decodeRawJSONAny(raw)
+	if err != nil {
+		return templateDataJSONValue{}, err
+	}
+	if tplType == "recurringIssue" {
+		parsed = stripRecurringLastRecurredAt(parsed)
+	}
+	canon, err := json.Marshal(parsed)
+	if err != nil {
+		return templateDataJSONValue{}, err
+	}
+	return templateDataJSONValue{basetypes.NewStringValue(string(canon))}, nil
 }
 
 func decodeOptionalJSON(raw json.RawMessage) (normalizedJSONValue, error) {

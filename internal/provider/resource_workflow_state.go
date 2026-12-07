@@ -74,13 +74,13 @@ func (r *workflowStateResource) Schema(_ context.Context, _ resource.SchemaReque
 				Required:            true,
 			},
 			"type": schema.StringAttribute{
-				MarkdownDescription: "Workflow state category: `triage`, `backlog`, `unstarted`, `started`, `completed`, or `canceled`. Creating a new `triage` state requires `adopt_existing = true`.",
+				MarkdownDescription: "Workflow state category: `triage`, `backlog`, `unstarted`, `started`, `completed`, `canceled`, or `duplicate`. Creating a new `triage` or `duplicate` state requires `adopt_existing = true` or `import`.",
 				Required:            true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					stringvalidator.OneOf("triage", "backlog", "unstarted", "started", "completed", "canceled"),
+					stringvalidator.OneOf("triage", "backlog", "unstarted", "started", "completed", "canceled", "duplicate"),
 				},
 			},
 			"color": schema.StringAttribute{
@@ -180,6 +180,14 @@ func (r *workflowStateResource) Create(ctx context.Context, req resource.CreateR
 			path.Root("type"),
 			"Cannot create workflow state of type triage",
 			"Linear creates the triage state automatically when triage is enabled on a team. Set adopt_existing = true or import the existing triage state instead.",
+		)
+		return
+	}
+	if plan.Type.ValueString() == "duplicate" {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("type"),
+			"Cannot create workflow state of type duplicate",
+			"Linear creates the Duplicate state automatically for every team. Set adopt_existing = true or import the existing duplicate state instead.",
 		)
 		return
 	}
