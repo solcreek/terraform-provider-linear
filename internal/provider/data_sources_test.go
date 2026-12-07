@@ -56,12 +56,23 @@ data "linear_labels" "workspace" {
 data "linear_teams" "all" {
   depends_on = [linear_team.eng]
 }
+
+data "linear_user" "alice" {
+  email = "alice@solcreek.dev"
+}
+
+data "linear_users" "members_only" {
+  include_guests = false
+}
 `,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("data.linear_organization.current", "url_key", "solcreek"),
 					resource.TestCheckResourceAttr("data.linear_organization.current", "saml_enabled", "true"),
 					resource.TestCheckResourceAttrPair("data.linear_team.by_key", "id", "linear_team.eng", "id"),
 					resource.TestCheckResourceAttr("data.linear_teams.all", "teams.#", "2"),
+					resource.TestCheckResourceAttr("data.linear_user.alice", "name", "Alice Admin"),
+					resource.TestCheckResourceAttr("data.linear_user.alice", "admin", "true"),
+					resource.TestCheckResourceAttr("data.linear_users.members_only", "users.#", "2"),
 					resource.TestCheckResourceAttr("data.linear_workflow_states.started", "states.#", "1"),
 					resource.TestCheckResourceAttr("data.linear_workflow_states.started", "states.0.name", "In Progress"),
 					resource.TestCheckResourceAttr("data.linear_labels.team", "labels.#", "1"),

@@ -13,9 +13,16 @@ Every resource in `solcreek/linear` supports OpenTofu's declarative `import {}` 
 | Resource | Human-Readable Import ID | UUID Also Supported |
 | :--- | :--- | :--- |
 | `linear_team` | `<team_key>` (e.g. `ENG`) | Yes |
+| `linear_team_membership` | `<team_key>:<user_email>` (e.g. `ENG:alice@example.com`) | Yes |
 | `linear_workflow_state` | `<team_key>:<state_name>` (e.g. `ENG:In Progress`) | Yes |
+| `linear_git_automation_state` | `<team_key>:<event>` (e.g. `ENG:review`) | `<team_key>:<uuid>` |
 | `linear_workspace_label` | `<label_name>` (e.g. `bug`) | Yes |
 | `linear_team_label` | `<team_key>:<label_name>` (e.g. `ENG:api`) | Yes |
+| `linear_webhook` | — | Yes |
+| `linear_template` | — | Yes |
+| `linear_project_status` | `<status_name>` (e.g. `In Progress`) | Yes |
+| `linear_customer_status` | `<status_name>` (e.g. `Active`) | Yes |
+| `linear_customer_tier` | `<tier_name>` (e.g. `Pro`) | Yes |
 
 ## Recommended Onboarding Workflow
 

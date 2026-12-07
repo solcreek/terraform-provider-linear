@@ -155,6 +155,13 @@ func (p *LinearProvider) Resources(_ context.Context) []func() resource.Resource
 		NewWorkflowStateResource,
 		NewWorkspaceLabelResource,
 		NewTeamLabelResource,
+		NewTeamMembershipResource,
+		NewGitAutomationStateResource,
+		NewWebhookResource,
+		NewTemplateResource,
+		NewProjectStatusResource,
+		NewCustomerStatusResource,
+		NewCustomerTierResource,
 	}
 }
 
@@ -165,5 +172,7 @@ func (p *LinearProvider) DataSources(_ context.Context) []func() datasource.Data
 		NewTeamsDataSource,
 		NewWorkflowStatesDataSource,
 		NewLabelsDataSource,
+		NewUserDataSource,
+		NewUsersDataSource,
 	}
 }

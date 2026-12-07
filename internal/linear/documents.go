@@ -79,6 +79,112 @@ const issueLabelFields = `
   updatedAt
 `
 
+const userFields = `
+  id
+  name
+  displayName
+  email
+  active
+  admin
+  guest
+  app
+  archivedAt
+  createdAt
+  updatedAt
+`
+
+const teamMembershipFields = `
+  id
+  owner
+  sortOrder
+  team { id }
+  user {
+    id
+    email
+  }
+  archivedAt
+  createdAt
+  updatedAt
+`
+
+const gitAutomationStateFields = `
+  id
+  event
+  state { id }
+  targetBranch { id }
+  team { id }
+  archivedAt
+  createdAt
+  updatedAt
+`
+
+const webhookFields = `
+  id
+  url
+  label
+  enabled
+  allPublicTeams
+  resourceTypes
+  secret
+  team { id }
+  archivedAt
+  createdAt
+  updatedAt
+`
+
+const templateFields = `
+  id
+  name
+  type
+  description
+  icon
+  color
+  sortOrder
+  templateData
+  team { id }
+  archivedAt
+  createdAt
+  updatedAt
+`
+
+const projectStatusFields = `
+  id
+  name
+  type
+  color
+  description
+  indefinite
+  position
+  team { id }
+  archivedAt
+  createdAt
+  updatedAt
+`
+
+const customerStatusFields = `
+  id
+  name
+  displayName
+  color
+  description
+  position
+  archivedAt
+  createdAt
+  updatedAt
+`
+
+const customerTierFields = `
+  id
+  name
+  displayName
+  color
+  description
+  position
+  archivedAt
+  createdAt
+  updatedAt
+`
+
 const (
 	QueryOrganization = `
 query Organization {
@@ -239,27 +345,354 @@ mutation IssueLabelRestore($id: String!) {
     issueLabel {` + issueLabelFields + `    }
   }
 }`
+
+	QueryUser = `
+query User($id: String!) {
+  user(id: $id) {` + userFields + `  }
+}`
+
+	QueryUsers = `
+query Users($filter: UserFilter, $includeDisabled: Boolean, $first: Int, $after: String) {
+  users(filter: $filter, includeDisabled: $includeDisabled, first: $first, after: $after) {
+    nodes {` + userFields + `    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}`
+
+	QueryTeamMembership = `
+query TeamMembership($id: String!) {
+  teamMembership(id: $id) {` + teamMembershipFields + `  }
+}`
+
+	QueryTeamMemberships = `
+query TeamMemberships($first: Int, $after: String) {
+  teamMemberships(first: $first, after: $after) {
+    nodes {` + teamMembershipFields + `    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}`
+
+	MutationTeamMembershipCreate = `
+mutation TeamMembershipCreate($input: TeamMembershipCreateInput!) {
+  teamMembershipCreate(input: $input) {
+    success
+    teamMembership {` + teamMembershipFields + `    }
+  }
+}`
+
+	MutationTeamMembershipUpdate = `
+mutation TeamMembershipUpdate($id: String!, $input: TeamMembershipUpdateInput!) {
+  teamMembershipUpdate(id: $id, input: $input) {
+    success
+    teamMembership {` + teamMembershipFields + `    }
+  }
+}`
+
+	MutationTeamMembershipDelete = `
+mutation TeamMembershipDelete($id: String!) {
+  teamMembershipDelete(id: $id) {
+    success
+    entityId
+  }
+}`
+
+	QueryTeamGitAutomationStates = `
+query TeamGitAutomationStates($teamId: String!, $first: Int, $after: String) {
+  team(id: $teamId) {
+    id
+    gitAutomationStates(first: $first, after: $after) {
+      nodes {` + gitAutomationStateFields + `      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}`
+
+	MutationGitAutomationStateCreate = `
+mutation GitAutomationStateCreate($input: GitAutomationStateCreateInput!) {
+  gitAutomationStateCreate(input: $input) {
+    success
+    gitAutomationState {` + gitAutomationStateFields + `    }
+  }
+}`
+
+	MutationGitAutomationStateUpdate = `
+mutation GitAutomationStateUpdate($id: String!, $input: GitAutomationStateUpdateInput!) {
+  gitAutomationStateUpdate(id: $id, input: $input) {
+    success
+    gitAutomationState {` + gitAutomationStateFields + `    }
+  }
+}`
+
+	MutationGitAutomationStateDelete = `
+mutation GitAutomationStateDelete($id: String!) {
+  gitAutomationStateDelete(id: $id) {
+    success
+    entityId
+  }
+}`
+
+	QueryWebhook = `
+query Webhook($id: String!) {
+  webhook(id: $id) {` + webhookFields + `  }
+}`
+
+	QueryWebhooks = `
+query Webhooks($first: Int, $after: String) {
+  webhooks(first: $first, after: $after) {
+    nodes {` + webhookFields + `    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}`
+
+	MutationWebhookCreate = `
+mutation WebhookCreate($input: WebhookCreateInput!) {
+  webhookCreate(input: $input) {
+    success
+    webhook {` + webhookFields + `    }
+  }
+}`
+
+	MutationWebhookUpdate = `
+mutation WebhookUpdate($id: String!, $input: WebhookUpdateInput!) {
+  webhookUpdate(id: $id, input: $input) {
+    success
+    webhook {` + webhookFields + `    }
+  }
+}`
+
+	MutationWebhookDelete = `
+mutation WebhookDelete($id: String!) {
+  webhookDelete(id: $id) {
+    success
+    entityId
+  }
+}`
+
+	QueryTemplate = `
+query Template($id: String!) {
+  template(id: $id) {` + templateFields + `  }
+}`
+
+	QueryTemplates = `
+query Templates {
+  templates {` + templateFields + `  }
+}`
+
+	MutationTemplateCreate = `
+mutation TemplateCreate($input: TemplateCreateInput!) {
+  templateCreate(input: $input) {
+    success
+    template {` + templateFields + `    }
+  }
+}`
+
+	MutationTemplateUpdate = `
+mutation TemplateUpdate($id: String!, $input: TemplateUpdateInput!) {
+  templateUpdate(id: $id, input: $input) {
+    success
+    template {` + templateFields + `    }
+  }
+}`
+
+	MutationTemplateDelete = `
+mutation TemplateDelete($id: String!) {
+  templateDelete(id: $id) {
+    success
+    entityId
+  }
+}`
+
+	QueryProjectStatus = `
+query ProjectStatus($id: String!) {
+  projectStatus(id: $id) {` + projectStatusFields + `  }
+}`
+
+	QueryProjectStatuses = `
+query ProjectStatuses($first: Int, $after: String) {
+  projectStatuses(first: $first, after: $after) {
+    nodes {` + projectStatusFields + `    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}`
+
+	MutationProjectStatusCreate = `
+mutation ProjectStatusCreate($input: ProjectStatusCreateInput!) {
+  projectStatusCreate(input: $input) {
+    success
+    status {` + projectStatusFields + `    }
+  }
+}`
+
+	MutationProjectStatusUpdate = `
+mutation ProjectStatusUpdate($id: String!, $input: ProjectStatusUpdateInput!) {
+  projectStatusUpdate(id: $id, input: $input) {
+    success
+    status {` + projectStatusFields + `    }
+  }
+}`
+
+	MutationProjectStatusArchive = `
+mutation ProjectStatusArchive($id: String!) {
+  projectStatusArchive(id: $id) {
+    success
+    entity {
+      id
+      archivedAt
+    }
+  }
+}`
+
+	QueryCustomerStatus = `
+query CustomerStatus($id: String!) {
+  customerStatus(id: $id) {` + customerStatusFields + `  }
+}`
+
+	QueryCustomerStatuses = `
+query CustomerStatuses($first: Int, $after: String) {
+  customerStatuses(first: $first, after: $after) {
+    nodes {` + customerStatusFields + `    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}`
+
+	MutationCustomerStatusCreate = `
+mutation CustomerStatusCreate($input: CustomerStatusCreateInput!) {
+  customerStatusCreate(input: $input) {
+    success
+    status {` + customerStatusFields + `    }
+  }
+}`
+
+	MutationCustomerStatusUpdate = `
+mutation CustomerStatusUpdate($id: String!, $input: CustomerStatusUpdateInput!) {
+  customerStatusUpdate(id: $id, input: $input) {
+    success
+    status {` + customerStatusFields + `    }
+  }
+}`
+
+	MutationCustomerStatusDelete = `
+mutation CustomerStatusDelete($id: String!) {
+  customerStatusDelete(id: $id) {
+    success
+    entityId
+  }
+}`
+
+	QueryCustomerTier = `
+query CustomerTier($id: String!) {
+  customerTier(id: $id) {` + customerTierFields + `  }
+}`
+
+	QueryCustomerTiers = `
+query CustomerTiers($first: Int, $after: String) {
+  customerTiers(first: $first, after: $after) {
+    nodes {` + customerTierFields + `    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}`
+
+	MutationCustomerTierCreate = `
+mutation CustomerTierCreate($input: CustomerTierCreateInput!) {
+  customerTierCreate(input: $input) {
+    success
+    tier {` + customerTierFields + `    }
+  }
+}`
+
+	MutationCustomerTierUpdate = `
+mutation CustomerTierUpdate($id: String!, $input: CustomerTierUpdateInput!) {
+  customerTierUpdate(id: $id, input: $input) {
+    success
+    tier {` + customerTierFields + `    }
+  }
+}`
+
+	MutationCustomerTierDelete = `
+mutation CustomerTierDelete($id: String!) {
+  customerTierDelete(id: $id) {
+    success
+    entityId
+  }
+}`
 )
 
 // AllDocuments maps every GraphQL operation name to its document for schema validation tests.
 var AllDocuments = map[string]string{
-	"QueryOrganization":            QueryOrganization,
-	"QueryTeam":                    QueryTeam,
-	"QueryTeamsByKey":              QueryTeamsByKey,
-	"QueryTeams":                   QueryTeams,
-	"QueryWorkflowState":           QueryWorkflowState,
-	"QueryWorkflowStates":          QueryWorkflowStates,
-	"QueryIssueLabel":              QueryIssueLabel,
-	"QueryIssueLabels":             QueryIssueLabels,
-	"MutationTeamCreate":           MutationTeamCreate,
-	"MutationTeamUpdate":           MutationTeamUpdate,
-	"MutationTeamDelete":           MutationTeamDelete,
-	"MutationWorkflowStateCreate":  MutationWorkflowStateCreate,
-	"MutationWorkflowStateUpdate":  MutationWorkflowStateUpdate,
-	"MutationWorkflowStateArchive": MutationWorkflowStateArchive,
-	"MutationIssueLabelCreate":     MutationIssueLabelCreate,
-	"MutationIssueLabelUpdate":     MutationIssueLabelUpdate,
-	"MutationIssueLabelDelete":     MutationIssueLabelDelete,
-	"MutationIssueLabelRetire":     MutationIssueLabelRetire,
-	"MutationIssueLabelRestore":    MutationIssueLabelRestore,
+	"QueryOrganization":                QueryOrganization,
+	"QueryTeam":                        QueryTeam,
+	"QueryTeamsByKey":                  QueryTeamsByKey,
+	"QueryTeams":                       QueryTeams,
+	"QueryWorkflowState":               QueryWorkflowState,
+	"QueryWorkflowStates":              QueryWorkflowStates,
+	"QueryIssueLabel":                  QueryIssueLabel,
+	"QueryIssueLabels":                 QueryIssueLabels,
+	"MutationTeamCreate":               MutationTeamCreate,
+	"MutationTeamUpdate":               MutationTeamUpdate,
+	"MutationTeamDelete":               MutationTeamDelete,
+	"MutationWorkflowStateCreate":      MutationWorkflowStateCreate,
+	"MutationWorkflowStateUpdate":      MutationWorkflowStateUpdate,
+	"MutationWorkflowStateArchive":     MutationWorkflowStateArchive,
+	"MutationIssueLabelCreate":         MutationIssueLabelCreate,
+	"MutationIssueLabelUpdate":         MutationIssueLabelUpdate,
+	"MutationIssueLabelDelete":         MutationIssueLabelDelete,
+	"MutationIssueLabelRetire":         MutationIssueLabelRetire,
+	"MutationIssueLabelRestore":        MutationIssueLabelRestore,
+	"QueryUser":                        QueryUser,
+	"QueryUsers":                       QueryUsers,
+	"QueryTeamMembership":              QueryTeamMembership,
+	"QueryTeamMemberships":             QueryTeamMemberships,
+	"MutationTeamMembershipCreate":     MutationTeamMembershipCreate,
+	"MutationTeamMembershipUpdate":     MutationTeamMembershipUpdate,
+	"MutationTeamMembershipDelete":     MutationTeamMembershipDelete,
+	"QueryTeamGitAutomationStates":     QueryTeamGitAutomationStates,
+	"MutationGitAutomationStateCreate": MutationGitAutomationStateCreate,
+	"MutationGitAutomationStateUpdate": MutationGitAutomationStateUpdate,
+	"MutationGitAutomationStateDelete": MutationGitAutomationStateDelete,
+	"QueryWebhook":                     QueryWebhook,
+	"QueryWebhooks":                    QueryWebhooks,
+	"MutationWebhookCreate":            MutationWebhookCreate,
+	"MutationWebhookUpdate":            MutationWebhookUpdate,
+	"MutationWebhookDelete":            MutationWebhookDelete,
+	"QueryTemplate":                    QueryTemplate,
+	"QueryTemplates":                   QueryTemplates,
+	"MutationTemplateCreate":           MutationTemplateCreate,
+	"MutationTemplateUpdate":           MutationTemplateUpdate,
+	"MutationTemplateDelete":           MutationTemplateDelete,
+	"QueryProjectStatus":               QueryProjectStatus,
+	"QueryProjectStatuses":             QueryProjectStatuses,
+	"MutationProjectStatusCreate":      MutationProjectStatusCreate,
+	"MutationProjectStatusUpdate":      MutationProjectStatusUpdate,
+	"MutationProjectStatusArchive":     MutationProjectStatusArchive,
+	"QueryCustomerStatus":              QueryCustomerStatus,
+	"QueryCustomerStatuses":            QueryCustomerStatuses,
+	"MutationCustomerStatusCreate":     MutationCustomerStatusCreate,
+	"MutationCustomerStatusUpdate":     MutationCustomerStatusUpdate,
+	"MutationCustomerStatusDelete":     MutationCustomerStatusDelete,
+	"QueryCustomerTier":                QueryCustomerTier,
+	"QueryCustomerTiers":               QueryCustomerTiers,
+	"MutationCustomerTierCreate":       MutationCustomerTierCreate,
+	"MutationCustomerTierUpdate":       MutationCustomerTierUpdate,
+	"MutationCustomerTierDelete":       MutationCustomerTierDelete,
 }

@@ -656,3 +656,641 @@ func (c *Client) RestoreIssueLabel(ctx context.Context, id string) (*IssueLabel,
 	}
 	return data.IssueLabelRestore.IssueLabel, nil
 }
+
+// GetUser fetches a user by UUID.
+func (c *Client) GetUser(ctx context.Context, id string) (*User, error) {
+	var data struct {
+		User *User `json:"user"`
+	}
+	if err := c.Do(ctx, QueryUser, map[string]any{"id": id}, &data); err != nil {
+		return nil, err
+	}
+	if data.User == nil {
+		return nil, ErrNotFound
+	}
+	return data.User, nil
+}
+
+// ListUsers lists workspace users matching optional filters, handling cursor pagination.
+func (c *Client) ListUsers(ctx context.Context, filter map[string]any, includeDisabled bool) ([]User, error) {
+	var all []User
+	var after *string
+	for {
+		vars := map[string]any{
+			"first":           100,
+			"includeDisabled": includeDisabled,
+		}
+		if filter != nil {
+			vars["filter"] = filter
+		}
+		if after != nil {
+			vars["after"] = *after
+		}
+		var data struct {
+			Users struct {
+				Nodes    []User   `json:"nodes"`
+				PageInfo PageInfo `json:"pageInfo"`
+			} `json:"users"`
+		}
+		if err := c.Do(ctx, QueryUsers, vars, &data); err != nil {
+			return nil, err
+		}
+		all = append(all, data.Users.Nodes...)
+		if !data.Users.PageInfo.HasNextPage || data.Users.PageInfo.EndCursor == nil {
+			break
+		}
+		after = data.Users.PageInfo.EndCursor
+	}
+	return all, nil
+}
+
+// GetUserByEmail finds an active user by email address.
+func (c *Client) GetUserByEmail(ctx context.Context, email string) (*User, error) {
+	users, err := c.ListUsers(ctx, map[string]any{
+		"email": map[string]any{"eqIgnoreCase": email},
+	}, true)
+	if err != nil {
+		return nil, err
+	}
+	for i := range users {
+		if users[i].ArchivedAt == nil && strings.EqualFold(users[i].Email, email) {
+			return &users[i], nil
+		}
+	}
+	return nil, fmt.Errorf("%w: user with email %q", ErrNotFound, email)
+}
+
+// GetTeamMembership fetches a team membership by UUID.
+func (c *Client) GetTeamMembership(ctx context.Context, id string) (*TeamMembership, error) {
+	var data struct {
+		TeamMembership *TeamMembership `json:"teamMembership"`
+	}
+	if err := c.Do(ctx, QueryTeamMembership, map[string]any{"id": id}, &data); err != nil {
+		return nil, err
+	}
+	if data.TeamMembership == nil {
+		return nil, ErrNotFound
+	}
+	return data.TeamMembership, nil
+}
+
+// ListTeamMemberships lists all team memberships, handling cursor pagination.
+func (c *Client) ListTeamMemberships(ctx context.Context) ([]TeamMembership, error) {
+	var all []TeamMembership
+	var after *string
+	for {
+		vars := map[string]any{"first": 100}
+		if after != nil {
+			vars["after"] = *after
+		}
+		var data struct {
+			TeamMemberships struct {
+				Nodes    []TeamMembership `json:"nodes"`
+				PageInfo PageInfo         `json:"pageInfo"`
+			} `json:"teamMemberships"`
+		}
+		if err := c.Do(ctx, QueryTeamMemberships, vars, &data); err != nil {
+			return nil, err
+		}
+		all = append(all, data.TeamMemberships.Nodes...)
+		if !data.TeamMemberships.PageInfo.HasNextPage || data.TeamMemberships.PageInfo.EndCursor == nil {
+			break
+		}
+		after = data.TeamMemberships.PageInfo.EndCursor
+	}
+	return all, nil
+}
+
+// CreateTeamMembership creates a team membership.
+func (c *Client) CreateTeamMembership(ctx context.Context, input map[string]any) (*TeamMembership, error) {
+	var data struct {
+		TeamMembershipCreate struct {
+			Success        bool            `json:"success"`
+			TeamMembership *TeamMembership `json:"teamMembership"`
+		} `json:"teamMembershipCreate"`
+	}
+	if err := c.Do(ctx, MutationTeamMembershipCreate, map[string]any{"input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.TeamMembershipCreate.Success || data.TeamMembershipCreate.TeamMembership == nil {
+		return nil, errors.New("teamMembershipCreate returned success=false")
+	}
+	return data.TeamMembershipCreate.TeamMembership, nil
+}
+
+// UpdateTeamMembership updates a team membership by UUID.
+func (c *Client) UpdateTeamMembership(ctx context.Context, id string, input map[string]any) (*TeamMembership, error) {
+	var data struct {
+		TeamMembershipUpdate struct {
+			Success        bool            `json:"success"`
+			TeamMembership *TeamMembership `json:"teamMembership"`
+		} `json:"teamMembershipUpdate"`
+	}
+	if err := c.Do(ctx, MutationTeamMembershipUpdate, map[string]any{"id": id, "input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.TeamMembershipUpdate.Success || data.TeamMembershipUpdate.TeamMembership == nil {
+		return nil, errors.New("teamMembershipUpdate returned success=false")
+	}
+	return data.TeamMembershipUpdate.TeamMembership, nil
+}
+
+// DeleteTeamMembership deletes a team membership by UUID.
+func (c *Client) DeleteTeamMembership(ctx context.Context, id string) error {
+	var data struct {
+		TeamMembershipDelete struct {
+			Success bool `json:"success"`
+		} `json:"teamMembershipDelete"`
+	}
+	if err := c.Do(ctx, MutationTeamMembershipDelete, map[string]any{"id": id}, &data); err != nil {
+		return err
+	}
+	if !data.TeamMembershipDelete.Success {
+		return errors.New("teamMembershipDelete returned success=false")
+	}
+	return nil
+}
+
+// ListTeamGitAutomationStates lists all git automation states configured for a team.
+func (c *Client) ListTeamGitAutomationStates(ctx context.Context, teamID string) ([]GitAutomationState, error) {
+	var all []GitAutomationState
+	var after *string
+	for {
+		vars := map[string]any{"teamId": teamID, "first": 50}
+		if after != nil {
+			vars["after"] = *after
+		}
+		var data struct {
+			Team *struct {
+				ID                  string `json:"id"`
+				GitAutomationStates struct {
+					Nodes    []GitAutomationState `json:"nodes"`
+					PageInfo PageInfo             `json:"pageInfo"`
+				} `json:"gitAutomationStates"`
+			} `json:"team"`
+		}
+		if err := c.Do(ctx, QueryTeamGitAutomationStates, vars, &data); err != nil {
+			return nil, err
+		}
+		if data.Team == nil {
+			return nil, ErrNotFound
+		}
+		all = append(all, data.Team.GitAutomationStates.Nodes...)
+		if !data.Team.GitAutomationStates.PageInfo.HasNextPage || data.Team.GitAutomationStates.PageInfo.EndCursor == nil {
+			break
+		}
+		after = data.Team.GitAutomationStates.PageInfo.EndCursor
+	}
+	return all, nil
+}
+
+// CreateGitAutomationState creates a git automation state rule for a team.
+func (c *Client) CreateGitAutomationState(ctx context.Context, input map[string]any) (*GitAutomationState, error) {
+	var data struct {
+		GitAutomationStateCreate struct {
+			Success            bool                `json:"success"`
+			GitAutomationState *GitAutomationState `json:"gitAutomationState"`
+		} `json:"gitAutomationStateCreate"`
+	}
+	if err := c.Do(ctx, MutationGitAutomationStateCreate, map[string]any{"input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.GitAutomationStateCreate.Success || data.GitAutomationStateCreate.GitAutomationState == nil {
+		return nil, errors.New("gitAutomationStateCreate returned success=false")
+	}
+	return data.GitAutomationStateCreate.GitAutomationState, nil
+}
+
+// UpdateGitAutomationState updates a git automation state rule by UUID.
+func (c *Client) UpdateGitAutomationState(ctx context.Context, id string, input map[string]any) (*GitAutomationState, error) {
+	var data struct {
+		GitAutomationStateUpdate struct {
+			Success            bool                `json:"success"`
+			GitAutomationState *GitAutomationState `json:"gitAutomationState"`
+		} `json:"gitAutomationStateUpdate"`
+	}
+	if err := c.Do(ctx, MutationGitAutomationStateUpdate, map[string]any{"id": id, "input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.GitAutomationStateUpdate.Success || data.GitAutomationStateUpdate.GitAutomationState == nil {
+		return nil, errors.New("gitAutomationStateUpdate returned success=false")
+	}
+	return data.GitAutomationStateUpdate.GitAutomationState, nil
+}
+
+// DeleteGitAutomationState deletes a git automation state rule by UUID.
+func (c *Client) DeleteGitAutomationState(ctx context.Context, id string) error {
+	var data struct {
+		GitAutomationStateDelete struct {
+			Success bool `json:"success"`
+		} `json:"gitAutomationStateDelete"`
+	}
+	if err := c.Do(ctx, MutationGitAutomationStateDelete, map[string]any{"id": id}, &data); err != nil {
+		return err
+	}
+	if !data.GitAutomationStateDelete.Success {
+		return errors.New("gitAutomationStateDelete returned success=false")
+	}
+	return nil
+}
+
+// GetWebhook fetches a webhook by UUID.
+func (c *Client) GetWebhook(ctx context.Context, id string) (*Webhook, error) {
+	var data struct {
+		Webhook *Webhook `json:"webhook"`
+	}
+	if err := c.Do(ctx, QueryWebhook, map[string]any{"id": id}, &data); err != nil {
+		return nil, err
+	}
+	if data.Webhook == nil {
+		return nil, ErrNotFound
+	}
+	return data.Webhook, nil
+}
+
+// CreateWebhook creates an outbound webhook.
+func (c *Client) CreateWebhook(ctx context.Context, input map[string]any) (*Webhook, error) {
+	var data struct {
+		WebhookCreate struct {
+			Success bool     `json:"success"`
+			Webhook *Webhook `json:"webhook"`
+		} `json:"webhookCreate"`
+	}
+	if err := c.Do(ctx, MutationWebhookCreate, map[string]any{"input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.WebhookCreate.Success || data.WebhookCreate.Webhook == nil {
+		return nil, errors.New("webhookCreate returned success=false")
+	}
+	return data.WebhookCreate.Webhook, nil
+}
+
+// UpdateWebhook updates an outbound webhook by UUID.
+func (c *Client) UpdateWebhook(ctx context.Context, id string, input map[string]any) (*Webhook, error) {
+	var data struct {
+		WebhookUpdate struct {
+			Success bool     `json:"success"`
+			Webhook *Webhook `json:"webhook"`
+		} `json:"webhookUpdate"`
+	}
+	if err := c.Do(ctx, MutationWebhookUpdate, map[string]any{"id": id, "input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.WebhookUpdate.Success || data.WebhookUpdate.Webhook == nil {
+		return nil, errors.New("webhookUpdate returned success=false")
+	}
+	return data.WebhookUpdate.Webhook, nil
+}
+
+// DeleteWebhook deletes an outbound webhook by UUID.
+func (c *Client) DeleteWebhook(ctx context.Context, id string) error {
+	var data struct {
+		WebhookDelete struct {
+			Success bool `json:"success"`
+		} `json:"webhookDelete"`
+	}
+	if err := c.Do(ctx, MutationWebhookDelete, map[string]any{"id": id}, &data); err != nil {
+		return err
+	}
+	if !data.WebhookDelete.Success {
+		return errors.New("webhookDelete returned success=false")
+	}
+	return nil
+}
+
+// GetTemplate fetches a template by UUID.
+func (c *Client) GetTemplate(ctx context.Context, id string) (*Template, error) {
+	var data struct {
+		Template *Template `json:"template"`
+	}
+	if err := c.Do(ctx, QueryTemplate, map[string]any{"id": id}, &data); err != nil {
+		return nil, err
+	}
+	if data.Template == nil {
+		return nil, ErrNotFound
+	}
+	return data.Template, nil
+}
+
+// CreateTemplate creates a template.
+func (c *Client) CreateTemplate(ctx context.Context, input map[string]any) (*Template, error) {
+	var data struct {
+		TemplateCreate struct {
+			Success  bool      `json:"success"`
+			Template *Template `json:"template"`
+		} `json:"templateCreate"`
+	}
+	if err := c.Do(ctx, MutationTemplateCreate, map[string]any{"input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.TemplateCreate.Success || data.TemplateCreate.Template == nil {
+		return nil, errors.New("templateCreate returned success=false")
+	}
+	return data.TemplateCreate.Template, nil
+}
+
+// UpdateTemplate updates a template by UUID.
+func (c *Client) UpdateTemplate(ctx context.Context, id string, input map[string]any) (*Template, error) {
+	var data struct {
+		TemplateUpdate struct {
+			Success  bool      `json:"success"`
+			Template *Template `json:"template"`
+		} `json:"templateUpdate"`
+	}
+	if err := c.Do(ctx, MutationTemplateUpdate, map[string]any{"id": id, "input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.TemplateUpdate.Success || data.TemplateUpdate.Template == nil {
+		return nil, errors.New("templateUpdate returned success=false")
+	}
+	return data.TemplateUpdate.Template, nil
+}
+
+// DeleteTemplate deletes a template by UUID.
+func (c *Client) DeleteTemplate(ctx context.Context, id string) error {
+	var data struct {
+		TemplateDelete struct {
+			Success bool `json:"success"`
+		} `json:"templateDelete"`
+	}
+	if err := c.Do(ctx, MutationTemplateDelete, map[string]any{"id": id}, &data); err != nil {
+		return err
+	}
+	if !data.TemplateDelete.Success {
+		return errors.New("templateDelete returned success=false")
+	}
+	return nil
+}
+
+// GetProjectStatus fetches a project status by UUID.
+func (c *Client) GetProjectStatus(ctx context.Context, id string) (*ProjectStatus, error) {
+	var data struct {
+		ProjectStatus *ProjectStatus `json:"projectStatus"`
+	}
+	if err := c.Do(ctx, QueryProjectStatus, map[string]any{"id": id}, &data); err != nil {
+		return nil, err
+	}
+	if data.ProjectStatus == nil {
+		return nil, ErrNotFound
+	}
+	return data.ProjectStatus, nil
+}
+
+// ListProjectStatuses lists all project statuses with cursor pagination.
+func (c *Client) ListProjectStatuses(ctx context.Context) ([]ProjectStatus, error) {
+	var all []ProjectStatus
+	var after *string
+	for {
+		vars := map[string]any{"first": 100}
+		if after != nil {
+			vars["after"] = *after
+		}
+		var data struct {
+			ProjectStatuses struct {
+				Nodes    []ProjectStatus `json:"nodes"`
+				PageInfo PageInfo        `json:"pageInfo"`
+			} `json:"projectStatuses"`
+		}
+		if err := c.Do(ctx, QueryProjectStatuses, vars, &data); err != nil {
+			return nil, err
+		}
+		all = append(all, data.ProjectStatuses.Nodes...)
+		if !data.ProjectStatuses.PageInfo.HasNextPage || data.ProjectStatuses.PageInfo.EndCursor == nil {
+			break
+		}
+		after = data.ProjectStatuses.PageInfo.EndCursor
+	}
+	return all, nil
+}
+
+// CreateProjectStatus creates a project status.
+func (c *Client) CreateProjectStatus(ctx context.Context, input map[string]any) (*ProjectStatus, error) {
+	var data struct {
+		ProjectStatusCreate struct {
+			Success bool           `json:"success"`
+			Status  *ProjectStatus `json:"status"`
+		} `json:"projectStatusCreate"`
+	}
+	if err := c.Do(ctx, MutationProjectStatusCreate, map[string]any{"input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.ProjectStatusCreate.Success || data.ProjectStatusCreate.Status == nil {
+		return nil, errors.New("projectStatusCreate returned success=false")
+	}
+	return data.ProjectStatusCreate.Status, nil
+}
+
+// UpdateProjectStatus updates a project status by UUID.
+func (c *Client) UpdateProjectStatus(ctx context.Context, id string, input map[string]any) (*ProjectStatus, error) {
+	var data struct {
+		ProjectStatusUpdate struct {
+			Success bool           `json:"success"`
+			Status  *ProjectStatus `json:"status"`
+		} `json:"projectStatusUpdate"`
+	}
+	if err := c.Do(ctx, MutationProjectStatusUpdate, map[string]any{"id": id, "input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.ProjectStatusUpdate.Success || data.ProjectStatusUpdate.Status == nil {
+		return nil, errors.New("projectStatusUpdate returned success=false")
+	}
+	return data.ProjectStatusUpdate.Status, nil
+}
+
+// ArchiveProjectStatus archives a project status by UUID.
+func (c *Client) ArchiveProjectStatus(ctx context.Context, id string) error {
+	var data struct {
+		ProjectStatusArchive struct {
+			Success bool `json:"success"`
+		} `json:"projectStatusArchive"`
+	}
+	if err := c.Do(ctx, MutationProjectStatusArchive, map[string]any{"id": id}, &data); err != nil {
+		return err
+	}
+	if !data.ProjectStatusArchive.Success {
+		return errors.New("projectStatusArchive returned success=false")
+	}
+	return nil
+}
+
+// GetCustomerStatus fetches a customer status by UUID.
+func (c *Client) GetCustomerStatus(ctx context.Context, id string) (*CustomerStatus, error) {
+	var data struct {
+		CustomerStatus *CustomerStatus `json:"customerStatus"`
+	}
+	if err := c.Do(ctx, QueryCustomerStatus, map[string]any{"id": id}, &data); err != nil {
+		return nil, err
+	}
+	if data.CustomerStatus == nil {
+		return nil, ErrNotFound
+	}
+	return data.CustomerStatus, nil
+}
+
+// ListCustomerStatuses lists all customer statuses with cursor pagination.
+func (c *Client) ListCustomerStatuses(ctx context.Context) ([]CustomerStatus, error) {
+	var all []CustomerStatus
+	var after *string
+	for {
+		vars := map[string]any{"first": 100}
+		if after != nil {
+			vars["after"] = *after
+		}
+		var data struct {
+			CustomerStatuses struct {
+				Nodes    []CustomerStatus `json:"nodes"`
+				PageInfo PageInfo         `json:"pageInfo"`
+			} `json:"customerStatuses"`
+		}
+		if err := c.Do(ctx, QueryCustomerStatuses, vars, &data); err != nil {
+			return nil, err
+		}
+		all = append(all, data.CustomerStatuses.Nodes...)
+		if !data.CustomerStatuses.PageInfo.HasNextPage || data.CustomerStatuses.PageInfo.EndCursor == nil {
+			break
+		}
+		after = data.CustomerStatuses.PageInfo.EndCursor
+	}
+	return all, nil
+}
+
+// CreateCustomerStatus creates a customer status.
+func (c *Client) CreateCustomerStatus(ctx context.Context, input map[string]any) (*CustomerStatus, error) {
+	var data struct {
+		CustomerStatusCreate struct {
+			Success bool            `json:"success"`
+			Status  *CustomerStatus `json:"status"`
+		} `json:"customerStatusCreate"`
+	}
+	if err := c.Do(ctx, MutationCustomerStatusCreate, map[string]any{"input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.CustomerStatusCreate.Success || data.CustomerStatusCreate.Status == nil {
+		return nil, errors.New("customerStatusCreate returned success=false")
+	}
+	return data.CustomerStatusCreate.Status, nil
+}
+
+// UpdateCustomerStatus updates a customer status by UUID.
+func (c *Client) UpdateCustomerStatus(ctx context.Context, id string, input map[string]any) (*CustomerStatus, error) {
+	var data struct {
+		CustomerStatusUpdate struct {
+			Success bool            `json:"success"`
+			Status  *CustomerStatus `json:"status"`
+		} `json:"customerStatusUpdate"`
+	}
+	if err := c.Do(ctx, MutationCustomerStatusUpdate, map[string]any{"id": id, "input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.CustomerStatusUpdate.Success || data.CustomerStatusUpdate.Status == nil {
+		return nil, errors.New("customerStatusUpdate returned success=false")
+	}
+	return data.CustomerStatusUpdate.Status, nil
+}
+
+// DeleteCustomerStatus deletes a customer status by UUID.
+func (c *Client) DeleteCustomerStatus(ctx context.Context, id string) error {
+	var data struct {
+		CustomerStatusDelete struct {
+			Success bool `json:"success"`
+		} `json:"customerStatusDelete"`
+	}
+	if err := c.Do(ctx, MutationCustomerStatusDelete, map[string]any{"id": id}, &data); err != nil {
+		return err
+	}
+	if !data.CustomerStatusDelete.Success {
+		return errors.New("customerStatusDelete returned success=false")
+	}
+	return nil
+}
+
+// GetCustomerTier fetches a customer tier by UUID.
+func (c *Client) GetCustomerTier(ctx context.Context, id string) (*CustomerTier, error) {
+	var data struct {
+		CustomerTier *CustomerTier `json:"customerTier"`
+	}
+	if err := c.Do(ctx, QueryCustomerTier, map[string]any{"id": id}, &data); err != nil {
+		return nil, err
+	}
+	if data.CustomerTier == nil {
+		return nil, ErrNotFound
+	}
+	return data.CustomerTier, nil
+}
+
+// ListCustomerTiers lists all customer tiers with cursor pagination.
+func (c *Client) ListCustomerTiers(ctx context.Context) ([]CustomerTier, error) {
+	var all []CustomerTier
+	var after *string
+	for {
+		vars := map[string]any{"first": 100}
+		if after != nil {
+			vars["after"] = *after
+		}
+		var data struct {
+			CustomerTiers struct {
+				Nodes    []CustomerTier `json:"nodes"`
+				PageInfo PageInfo       `json:"pageInfo"`
+			} `json:"customerTiers"`
+		}
+		if err := c.Do(ctx, QueryCustomerTiers, vars, &data); err != nil {
+			return nil, err
+		}
+		all = append(all, data.CustomerTiers.Nodes...)
+		if !data.CustomerTiers.PageInfo.HasNextPage || data.CustomerTiers.PageInfo.EndCursor == nil {
+			break
+		}
+		after = data.CustomerTiers.PageInfo.EndCursor
+	}
+	return all, nil
+}
+
+// CreateCustomerTier creates a customer tier.
+func (c *Client) CreateCustomerTier(ctx context.Context, input map[string]any) (*CustomerTier, error) {
+	var data struct {
+		CustomerTierCreate struct {
+			Success bool          `json:"success"`
+			Tier    *CustomerTier `json:"tier"`
+		} `json:"customerTierCreate"`
+	}
+	if err := c.Do(ctx, MutationCustomerTierCreate, map[string]any{"input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.CustomerTierCreate.Success || data.CustomerTierCreate.Tier == nil {
+		return nil, errors.New("customerTierCreate returned success=false")
+	}
+	return data.CustomerTierCreate.Tier, nil
+}
+
+// UpdateCustomerTier updates a customer tier by UUID.
+func (c *Client) UpdateCustomerTier(ctx context.Context, id string, input map[string]any) (*CustomerTier, error) {
+	var data struct {
+		CustomerTierUpdate struct {
+			Success bool          `json:"success"`
+			Tier    *CustomerTier `json:"tier"`
+		} `json:"customerTierUpdate"`
+	}
+	if err := c.Do(ctx, MutationCustomerTierUpdate, map[string]any{"id": id, "input": input}, &data); err != nil {
+		return nil, err
+	}
+	if !data.CustomerTierUpdate.Success || data.CustomerTierUpdate.Tier == nil {
+		return nil, errors.New("customerTierUpdate returned success=false")
+	}
+	return data.CustomerTierUpdate.Tier, nil
+}
+
+// DeleteCustomerTier deletes a customer tier by UUID.
+func (c *Client) DeleteCustomerTier(ctx context.Context, id string) error {
+	var data struct {
+		CustomerTierDelete struct {
+			Success bool `json:"success"`
+		} `json:"customerTierDelete"`
+	}
+	if err := c.Do(ctx, MutationCustomerTierDelete, map[string]any{"id": id}, &data); err != nil {
+		return err
+	}
+	if !data.CustomerTierDelete.Success {
+		return errors.New("customerTierDelete returned success=false")
+	}
+	return nil
+}

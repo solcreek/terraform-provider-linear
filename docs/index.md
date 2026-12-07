@@ -9,9 +9,13 @@ description: |-
 The **linear** provider (`solcreek/linear`) manages Linear workspace governance and structural configuration in OpenTofu:
 
 - Teams (`linear_team`), including cycles, triage, estimation, sub-team inheritance, AI summaries, and Business/Enterprise `security_settings`
+- Team memberships (`linear_team_membership`)
 - Workflow states (`linear_workflow_state`), including adopting Linear's auto-seeded default states (`adopt_existing = true`)
+- Git automation rules (`linear_git_automation_state`)
+- Outbound webhooks (`linear_webhook`) and issue/project/document templates (`linear_template`)
+- Project statuses (`linear_project_status`) and Customer statuses/tiers (`linear_customer_status`, `linear_customer_tier`)
 - Workspace-wide and team-scoped labels & label groups (`linear_workspace_label`, `linear_team_label`)
-- Read-only data sources (`linear_organization`, `linear_team`, `linear_teams`, `linear_workflow_states`, `linear_labels`)
+- Read-only data sources (`linear_organization`, `linear_team`, `linear_teams`, `linear_workflow_states`, `linear_labels`, `linear_user`, `linear_users`)
 - Full declarative `import {}` support with human-readable IDs (see [Importing an Existing Linear Workspace](guides/importing-existing-workspace.md))
 
 ## Example Usage

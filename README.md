@@ -7,11 +7,17 @@ OpenTofu-first Infrastructure as Code (IaC) provider for [Linear](https://linear
 - **OpenTofu / IaC manages the Control Plane**: Teams, sub-teams, security settings, workflow states, and workspace/team label taxonomies.
 - **`linearctl` (`linear-cli`) manages the Data Plane**: Issues, comments, cycles, triage intake, and agent workflows.
 
-## Supported Resources & Data Sources (v0.1)
+## Supported Resources & Data Sources
 
 ### Resources
 - `linear_team` — Full team lifecycle including cycles, triage, estimation, AI summaries, sub-team inheritance (`parent_id`), and Business/Enterprise `security_settings` + `private`.
+- `linear_team_membership` — Team member assignments and `owner` roles.
 - `linear_workflow_state` — Team workflow states with `adopt_existing = true` support to take over Linear's auto-seeded default states (including `triage`).
+- `linear_git_automation_state` — Git PR/branch event (`draft`, `start`, `review`, `mergeable`, `merge`) to workflow state rules.
+- `linear_webhook` — Outbound HTTP webhooks (team-scoped or `all_public_teams`).
+- `linear_template` — Workspace and team templates (`issue`, `project`, `document`, `releaseNote`) with semantic JSON comparison.
+- `linear_project_status` — Custom project lifecycle statuses.
+- `linear_customer_status` & `linear_customer_tier` — Customer lifecycle statuses and tiers.
 - `linear_workspace_label` — Workspace-wide labels and label groups (`is_group`, `group_type`, `parent_id`, `retired`, `replace_team_labels`).
 - `linear_team_label` — Team-scoped labels and label groups (`team_id`, `is_group`, `group_type`, `parent_id`, `retired`).
 
@@ -21,6 +27,8 @@ OpenTofu-first Infrastructure as Code (IaC) provider for [Linear](https://linear
 - `linear_teams` (list all active teams in the workspace)
 - `linear_workflow_states` (filter by `team_id`, `type`, `name`)
 - `linear_labels` (filter by `team_id` or `workspace_only`)
+- `linear_user` (lookup by `id` or `email`)
+- `linear_users` (list workspace users)
 
 See [docs/guides/importing-existing-workspace.md](docs/guides/importing-existing-workspace.md) for the `import {}` + `tofu plan -generate-config-out` onboarding workflow.
 
@@ -89,5 +97,4 @@ LINEAR_API_KEY="lin_api_..." make testacc-live
 
 ## Roadmap
 
-- **Phase 2 (Automation & Standardization)**: `linear_webhook`, `linear_git_automation_state`, `linear_template`, `linear_team_membership`, `linear_project_status`, `linear_custom_view`
-- **Phase 3 (Workspace & Initiatives)**: `linear_workspace_settings`, `linear_initiative`, `linear_project` (with explicit UI-drift safeguards)
+- **Phase 3 (Workspace & Views)**: `linear_custom_view`, `linear_git_automation_target_branch`, `linear_triage_responsibility`, `linear_workspace_settings`, `linear_initiative`, `linear_project` (with explicit UI-drift safeguards)

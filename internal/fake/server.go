@@ -18,20 +18,28 @@ import (
 
 // Server is an in-memory fake Linear GraphQL server for offline OpenTofu acceptance and unit tests.
 type Server struct {
-	mu             sync.Mutex
-	org            linear.Organization
-	teams          map[string]*linear.Team
-	states         map[string]*linear.WorkflowState
-	labels         map[string]*linear.IssueLabel
-	seq            int
-	clock          time.Time
-	HTTPServer     *httptest.Server
-	transient429   atomic.Int32
-	transient404ID string
-	transient404N  atomic.Int32
+	mu               sync.Mutex
+	org              linear.Organization
+	teams            map[string]*linear.Team
+	states           map[string]*linear.WorkflowState
+	labels           map[string]*linear.IssueLabel
+	users            map[string]*linear.User
+	memberships      map[string]*linear.TeamMembership
+	gitAutomations   map[string]*linear.GitAutomationState
+	webhooks         map[string]*linear.Webhook
+	templates        map[string]*linear.Template
+	projectStatuses  map[string]*linear.ProjectStatus
+	customerStatuses map[string]*linear.CustomerStatus
+	customerTiers    map[string]*linear.CustomerTier
+	seq              int
+	clock            time.Time
+	HTTPServer       *httptest.Server
+	transient429     atomic.Int32
+	transient404ID   string
+	transient404N    atomic.Int32
 }
 
-// New creates a new in-memory fake Linear server with an initial seed organization and default team.
+// New creates a new in-memory fake Linear server with an initial seed organization, default team, and users.
 // Note: Call Start() to bind a local HTTP listener if making real HTTP requests.
 func New() *Server {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -45,16 +53,25 @@ func New() *Server {
 			CreatedAt:   now.Format(time.RFC3339),
 			UpdatedAt:   now.Format(time.RFC3339),
 		},
-		teams:  make(map[string]*linear.Team),
-		states: make(map[string]*linear.WorkflowState),
-		labels: make(map[string]*linear.IssueLabel),
-		clock:  now,
+		teams:            make(map[string]*linear.Team),
+		states:           make(map[string]*linear.WorkflowState),
+		labels:           make(map[string]*linear.IssueLabel),
+		users:            make(map[string]*linear.User),
+		memberships:      make(map[string]*linear.TeamMembership),
+		gitAutomations:   make(map[string]*linear.GitAutomationState),
+		webhooks:         make(map[string]*linear.Webhook),
+		templates:        make(map[string]*linear.Template),
+		projectStatuses:  make(map[string]*linear.ProjectStatus),
+		customerStatuses: make(map[string]*linear.CustomerStatus),
+		customerTiers:    make(map[string]*linear.CustomerTier),
+		clock:            now,
 	}
 	// Seed one default team so deleting a newly created test team never hits "last active team" unless intended.
 	_, _ = s.createTeamLocked(map[string]any{
 		"name": "Seed Default",
 		"key":  "SEED",
 	}, "")
+	s.seedPhase2Locked()
 	return s
 }
 
@@ -408,6 +425,10 @@ func (s *Server) dispatch(query string, vars map[string]any) (any, *fakeError) {
 				"issueLabel": cloneIssueLabel(lbl),
 			},
 		}, nil
+	}
+
+	if data, ferr, handled := s.dispatchPhase2Locked(query, vars); handled {
+		return data, ferr
 	}
 
 	return nil, &fakeError{code: "BAD_USER_INPUT", message: "unsupported GraphQL operation in fake server"}
