@@ -1,10 +1,17 @@
-# terraform-provider-linear
+<a href="https://terraform.io">
+    <img src=".github/tf.svg" alt="Terraform logo" title="Terraform" align="left" height="50" />
+</a>
+<a href="https://opentofu.org">
+    <picture>
+        <source media="(prefers-color-scheme: dark)" srcset=".github/opentofu-dark.svg" />
+        <img src=".github/opentofu-light.svg" alt="OpenTofu logo" title="OpenTofu" align="left" height="50" />
+    </picture>
+</a>
 
-[![Release](https://img.shields.io/github/v/release/solcreek/terraform-provider-linear)](https://github.com/solcreek/terraform-provider-linear/releases/latest)
-[![OpenTofu Registry](https://img.shields.io/badge/OpenTofu_Registry-solcreek%2Flinear-FFDA18?logo=opentofu&logoColor=black)](https://search.opentofu.org/provider/solcreek/linear/latest)
-[![CI](https://img.shields.io/github/actions/workflow/status/solcreek/terraform-provider-linear/ci.yml?branch=main&label=CI)](https://github.com/solcreek/terraform-provider-linear/actions/workflows/ci.yml)
-[![Go Version](https://img.shields.io/github/go-mod/go-version/solcreek/terraform-provider-linear)](go.mod)
-[![License: MIT](https://img.shields.io/github/license/solcreek/terraform-provider-linear)](LICENSE)
+
+# Terraform / OpenTofu Provider for Linear
+
+[![GitHub tag (latest SemVer)](https://img.shields.io/github/v/tag/solcreek/terraform-provider-linear?label=release&style=for-the-badge)](https://github.com/solcreek/terraform-provider-linear/releases/latest) [![OpenTofu Registry](https://img.shields.io/badge/OpenTofu_Registry-solcreek%2Flinear-FFDA18?logo=opentofu&logoColor=black&style=for-the-badge)](https://search.opentofu.org/provider/solcreek/linear/latest) [![License](https://img.shields.io/github/license/solcreek/terraform-provider-linear.svg?style=for-the-badge)](LICENSE) [![Tests](https://img.shields.io/github/actions/workflow/status/solcreek/terraform-provider-linear/ci.yml?branch=main&style=for-the-badge)](https://github.com/solcreek/terraform-provider-linear/actions)
 
 OpenTofu-first Infrastructure as Code (IaC) provider for [Linear](https://linear.app) workspace governance (`registry.opentofu.org/solcreek/linear`), designed as the control-plane companion to [`@solcreek/linear-cli`](https://github.com/solcreek/linear-cli).
 
