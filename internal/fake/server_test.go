@@ -68,15 +68,15 @@ func TestFakeServerLifecycle(t *testing.T) {
 		t.Fatalf("CreateTeam: %v", err)
 	}
 
-	// Verify 6 default workflow states seeded (including triage).
+	// Verify 7 default workflow states seeded (including Duplicate and Triage).
 	states, err := c.ListWorkflowStates(ctx, map[string]any{
 		"team": map[string]any{"id": map[string]any{"eq": team.ID}},
 	})
 	if err != nil {
 		t.Fatalf("ListWorkflowStates: %v", err)
 	}
-	if len(states) != 6 {
-		t.Fatalf("expected 6 seeded workflow states, got %d", len(states))
+	if len(states) != 7 {
+		t.Fatalf("expected 7 seeded workflow states, got %d", len(states))
 	}
 
 	// Eventual consistency retry test on UpdateTeamWithRetry.

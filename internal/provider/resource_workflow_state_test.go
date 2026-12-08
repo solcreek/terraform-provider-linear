@@ -31,7 +31,24 @@ resource "linear_workflow_state" "bad_triage" {
 `,
 				ExpectError: regexp.MustCompile(`Cannot create workflow state of type triage`),
 			},
-			// Create custom state + adopt default In Progress & Triage states
+			// Reject direct duplicate creation without adopt_existing = true
+			{
+				Config: provCfg + `
+resource "linear_team" "eng" {
+  name = "Engineering"
+  key  = "ENG"
+}
+
+resource "linear_workflow_state" "bad_duplicate" {
+  team_id = linear_team.eng.id
+  name    = "Duplicate"
+  type    = "duplicate"
+  color   = "#95a2b3"
+}
+`,
+				ExpectError: regexp.MustCompile(`Cannot create workflow state of type duplicate`),
+			},
+			// Create custom state + adopt default In Progress, Triage & Duplicate states
 			{
 				Config: provCfg + `
 resource "linear_team" "eng" {
@@ -66,6 +83,15 @@ resource "linear_workflow_state" "triage" {
   description    = "Adopted default triage state"
   adopt_existing = true
 }
+
+resource "linear_workflow_state" "duplicate" {
+  team_id        = linear_team.eng.id
+  name           = "Duplicate"
+  type           = "duplicate"
+  color          = "#6b7280"
+  description    = "Adopted default duplicate state"
+  adopt_existing = true
+}
 `,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("linear_workflow_state.qa_review", "name", "QA Review"),
@@ -76,6 +102,9 @@ resource "linear_workflow_state" "triage" {
 					resource.TestCheckResourceAttr("linear_workflow_state.in_progress", "description", "Adopted default started state"),
 					resource.TestCheckResourceAttr("linear_workflow_state.triage", "type", "triage"),
 					resource.TestCheckResourceAttr("linear_workflow_state.triage", "color", "#eb5757"),
+					resource.TestCheckResourceAttr("linear_workflow_state.duplicate", "type", "duplicate"),
+					resource.TestCheckResourceAttr("linear_workflow_state.duplicate", "color", "#6b7280"),
+					resource.TestCheckResourceAttr("linear_workflow_state.duplicate", "description", "Adopted default duplicate state"),
 				),
 			},
 			// Update custom state
@@ -113,6 +142,15 @@ resource "linear_workflow_state" "triage" {
   description    = "Adopted default triage state"
   adopt_existing = true
 }
+
+resource "linear_workflow_state" "duplicate" {
+  team_id        = linear_team.eng.id
+  name           = "Duplicate"
+  type           = "duplicate"
+  color          = "#6b7280"
+  description    = "Adopted default duplicate state"
+  adopt_existing = true
+}
 `,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("linear_workflow_state.qa_review", "name", "Verification"),
@@ -131,6 +169,14 @@ resource "linear_workflow_state" "triage" {
 				ImportState:       true,
 				ImportStateId:     "ENG:Verification",
 				ImportStateVerify: true,
+			},
+			// Import built-in Duplicate state by <team_key>:Duplicate
+			{
+				ResourceName:            "linear_workflow_state.duplicate",
+				ImportState:             true,
+				ImportStateId:           "ENG:Duplicate",
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"adopt_existing"},
 			},
 			// Regression: fractional position (e.g. Linear midpoint 1922.44) has zero-diff plan and clean import
 			{
@@ -165,6 +211,15 @@ resource "linear_workflow_state" "triage" {
   type           = "triage"
   color          = "#eb5757"
   description    = "Adopted default triage state"
+  adopt_existing = true
+}
+
+resource "linear_workflow_state" "duplicate" {
+  team_id        = linear_team.eng.id
+  name           = "Duplicate"
+  type           = "duplicate"
+  color          = "#6b7280"
+  description    = "Adopted default duplicate state"
   adopt_existing = true
 }
 `,

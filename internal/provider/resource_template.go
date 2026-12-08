@@ -34,17 +34,17 @@ type templateResource struct {
 }
 
 type templateResourceModel struct {
-	ID           types.String        `tfsdk:"id"`
-	Name         types.String        `tfsdk:"name"`
-	Type         types.String        `tfsdk:"type"`
-	TemplateData normalizedJSONValue `tfsdk:"template_data"`
-	Description  types.String        `tfsdk:"description"`
-	Icon         types.String        `tfsdk:"icon"`
-	Color        types.String        `tfsdk:"color"`
-	TeamID       types.String        `tfsdk:"team_id"`
-	SortOrder    types.Number        `tfsdk:"sort_order"`
-	CreatedAt    types.String        `tfsdk:"created_at"`
-	UpdatedAt    types.String        `tfsdk:"updated_at"`
+	ID           types.String          `tfsdk:"id"`
+	Name         types.String          `tfsdk:"name"`
+	Type         types.String          `tfsdk:"type"`
+	TemplateData templateDataJSONValue `tfsdk:"template_data"`
+	Description  types.String          `tfsdk:"description"`
+	Icon         types.String          `tfsdk:"icon"`
+	Color        types.String          `tfsdk:"color"`
+	TeamID       types.String          `tfsdk:"team_id"`
+	SortOrder    types.Number          `tfsdk:"sort_order"`
+	CreatedAt    types.String          `tfsdk:"created_at"`
+	UpdatedAt    types.String          `tfsdk:"updated_at"`
 }
 
 func (r *templateResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -53,7 +53,7 @@ func (r *templateResource) Metadata(_ context.Context, req resource.MetadataRequ
 
 func (r *templateResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages a Linear workspace or team template (`issue`, `project`, `document`, or `releaseNote`).",
+		MarkdownDescription: "Manages a Linear workspace or team template (`issue`, `project`, `document`, `releaseNote`, or `recurringIssue`).",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: "UUID of the template.",
@@ -67,18 +67,18 @@ func (r *templateResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				Required:            true,
 			},
 			"type": schema.StringAttribute{
-				MarkdownDescription: "Template type: `issue`, `project`, `document`, or `releaseNote`.",
+				MarkdownDescription: "Template type: `issue`, `project`, `document`, `releaseNote`, or `recurringIssue`.",
 				Required:            true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
 				},
 				Validators: []validator.String{
-					stringvalidator.OneOf("issue", "project", "document", "releaseNote"),
+					stringvalidator.OneOf("issue", "project", "document", "releaseNote", "recurringIssue"),
 				},
 			},
 			"template_data": schema.StringAttribute{
-				CustomType:          normalizedJSONType{},
-				MarkdownDescription: "JSON payload defining the template fields (use `jsonencode(...)`). Semantically compared so key ordering differences do not cause drift.",
+				CustomType:          templateDataJSONType{},
+				MarkdownDescription: "JSON payload defining the template fields (use `jsonencode(...)`). Semantically compared so key ordering differences do not cause drift; for `recurringIssue` templates, Linear's server-managed `schedule.lastRecurredAt` cursor is also ignored for drift and preserved across updates.",
 				Required:            true,
 			},
 			"description": schema.StringAttribute{
@@ -151,12 +151,20 @@ func (r *templateResource) Create(ctx context.Context, req resource.CreateReques
 		input["sortOrder"] = so
 	}
 
+	savedPlanTD := plan.TemplateData
 	created, err := r.client.CreateTemplate(ctx, input)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating Linear template", err.Error())
 		return
 	}
 	mapTemplateToModel(created, &plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	preserveEquivalentTemplateData(ctx, savedPlanTD, &plan.TemplateData, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -181,7 +189,15 @@ func (r *templateResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 
+	priorTD := state.TemplateData
 	mapTemplateToModel(tpl, &state, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	preserveEquivalentTemplateData(ctx, priorTD, &state.TemplateData, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -194,6 +210,7 @@ func (r *templateResource) Update(ctx context.Context, req resource.UpdateReques
 		return
 	}
 
+	savedPlanTD := plan.TemplateData
 	input := map[string]any{}
 	setStringUpdate(input, "name", plan.Name, state.Name)
 	setNullableStringUpdate(input, "description", plan.Description, state.Description)
@@ -217,6 +234,22 @@ func (r *templateResource) Update(ctx context.Context, req resource.UpdateReques
 			resp.Diagnostics.AddAttributeError(path.Root("template_data"), "Invalid template_data JSON", err.Error())
 			return
 		}
+		if plan.Type.ValueString() == "recurringIssue" {
+			if m, ok := parsedData.(map[string]any); ok {
+				if sched, ok := m["schedule"].(map[string]any); ok {
+					if _, hasLast := sched["lastRecurredAt"]; !hasLast {
+						live, err := r.client.GetTemplate(ctx, state.ID.ValueString())
+						if err != nil {
+							resp.Diagnostics.AddError("Error reading live Linear template before update", err.Error())
+							return
+						}
+						if lastRecurredAt, ok := extractRecurringLastRecurredAt(live.TemplateData); ok {
+							sched["lastRecurredAt"] = lastRecurredAt
+						}
+					}
+				}
+			}
+		}
 		input["templateData"] = parsedData
 	}
 
@@ -233,6 +266,13 @@ func (r *templateResource) Update(ctx context.Context, req resource.UpdateReques
 	}
 
 	mapTemplateToModel(tpl, &plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	preserveEquivalentTemplateData(ctx, savedPlanTD, &plan.TemplateData, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -252,6 +292,17 @@ func (r *templateResource) ImportState(ctx context.Context, req resource.ImportS
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 
+func preserveEquivalentTemplateData(ctx context.Context, prior templateDataJSONValue, dst *templateDataJSONValue, diags *diag.Diagnostics) {
+	if prior.IsNull() || prior.IsUnknown() {
+		return
+	}
+	eq, d := prior.StringSemanticEquals(ctx, *dst)
+	diags.Append(d...)
+	if !diags.HasError() && eq {
+		*dst = prior
+	}
+}
+
 func mapTemplateToModel(tpl *linear.Template, m *templateResourceModel, diags *diag.Diagnostics) {
 	m.ID = types.StringValue(tpl.ID)
 	m.Name = types.StringValue(tpl.Name)
@@ -264,7 +315,7 @@ func mapTemplateToModel(tpl *linear.Template, m *templateResourceModel, diags *d
 	m.CreatedAt = types.StringValue(tpl.CreatedAt)
 	m.UpdatedAt = types.StringValue(tpl.UpdatedAt)
 
-	td, err := decodeTemplateData(tpl.TemplateData)
+	td, err := decodeTemplateDataForType(tpl.TemplateData, tpl.Type)
 	if err != nil {
 		diags.AddError("Error decoding templateData from Linear", fmt.Sprintf("template %s: %s", tpl.ID, err.Error()))
 		return
