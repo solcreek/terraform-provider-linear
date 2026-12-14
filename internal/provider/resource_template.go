@@ -237,16 +237,12 @@ func (r *templateResource) Update(ctx context.Context, req resource.UpdateReques
 		if plan.Type.ValueString() == "recurringIssue" {
 			if m, ok := parsedData.(map[string]any); ok {
 				if sched, ok := m["schedule"].(map[string]any); ok {
-					if _, hasLast := sched["lastRecurredAt"]; !hasLast {
-						live, err := r.client.GetTemplate(ctx, state.ID.ValueString())
-						if err != nil {
-							resp.Diagnostics.AddError("Error reading live Linear template before update", err.Error())
-							return
-						}
-						if lastRecurredAt, ok := extractRecurringLastRecurredAt(live.TemplateData); ok {
-							sched["lastRecurredAt"] = lastRecurredAt
-						}
+					live, err := r.client.GetTemplate(ctx, state.ID.ValueString())
+					if err != nil {
+						resp.Diagnostics.AddError("Error reading live Linear template before update", err.Error())
+						return
 					}
+					applyLiveRecurringLastRecurredAt(sched, live.TemplateData)
 				}
 			}
 		}

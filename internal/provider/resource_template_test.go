@@ -149,6 +149,54 @@ resource "linear_template" "recurring" {
 }
 `
 
+	staleCursorCfg := provCfg + `
+resource "linear_team" "eng" {
+  name = "Engineering"
+  key  = "ENG"
+}
+
+resource "linear_template" "recurring" {
+  name    = "Monthly Payout Verification"
+  type    = "recurringIssue"
+  team_id = linear_team.eng.id
+  template_data = jsonencode({
+    title    = "Verify global payouts (stale cursor)"
+    priority = 1
+    teamId   = linear_team.eng.id
+    schedule = {
+      interval       = 1
+      type           = "months"
+      startAt        = "2025-07-07"
+      lastRecurredAt = "2025-07-07"
+    }
+  })
+}
+`
+
+	nullCursorCfg := provCfg + `
+resource "linear_team" "eng" {
+  name = "Engineering"
+  key  = "ENG"
+}
+
+resource "linear_template" "recurring" {
+  name    = "Monthly Payout Verification"
+  type    = "recurringIssue"
+  team_id = linear_team.eng.id
+  template_data = jsonencode({
+    title    = "Verify global payouts (null cursor)"
+    priority = 1
+    teamId   = linear_team.eng.id
+    schedule = {
+      interval       = 1
+      type           = "months"
+      startAt        = "2025-07-07"
+      lastRecurredAt = null
+    }
+  })
+}
+`
+
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -205,6 +253,59 @@ resource "linear_template" "recurring" {
 				ResourceName:      "linear_template.recurring",
 				ImportState:       true,
 				ImportStateVerify: true,
+			},
+			// Updating template_data with an explicit stale lastRecurredAt must still preserve server watermark
+			{
+				Config: staleCursorCfg,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("linear_template.recurring", "type", "recurringIssue"),
+					func(_ *terraform.State) error {
+						td, err := srv.GetTemplateDataMap(tplID)
+						if err != nil {
+							return err
+						}
+						if td["title"] != "Verify global payouts (stale cursor)" {
+							return fmt.Errorf("expected updated title, got %v", td["title"])
+						}
+						sched, ok := td["schedule"].(map[string]any)
+						if !ok {
+							return fmt.Errorf("expected schedule map in templateData, got %T", td["schedule"])
+						}
+						if sched["lastRecurredAt"] != "2026-12-07" {
+							return fmt.Errorf("expected preserved lastRecurredAt %q, got %v", "2026-12-07", sched["lastRecurredAt"])
+						}
+						return nil
+					},
+				),
+			},
+			// Updating template_data with an explicit null lastRecurredAt must still preserve advanced server watermark
+			{
+				PreConfig: func() {
+					if err := srv.SetTemplateLastRecurredAtExternal(tplID, "2027-01-07"); err != nil {
+						t.Fatal(err)
+					}
+				},
+				Config: nullCursorCfg,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("linear_template.recurring", "type", "recurringIssue"),
+					func(_ *terraform.State) error {
+						td, err := srv.GetTemplateDataMap(tplID)
+						if err != nil {
+							return err
+						}
+						if td["title"] != "Verify global payouts (null cursor)" {
+							return fmt.Errorf("expected updated title, got %v", td["title"])
+						}
+						sched, ok := td["schedule"].(map[string]any)
+						if !ok {
+							return fmt.Errorf("expected schedule map in templateData, got %T", td["schedule"])
+						}
+						if sched["lastRecurredAt"] != "2027-01-07" {
+							return fmt.Errorf("expected preserved lastRecurredAt %q, got %v", "2027-01-07", sched["lastRecurredAt"])
+						}
+						return nil
+					},
+				),
 			},
 		},
 	})

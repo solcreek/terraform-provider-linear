@@ -95,3 +95,49 @@ func TestDecodeTemplateDataForType(t *testing.T) {
 		t.Fatalf("expected semantic equality when only lastRecurredAt differs, eq=%v diags=%v", eq, diags)
 	}
 }
+
+func TestApplyLiveRecurringLastRecurredAt(t *testing.T) {
+	liveWithCursor := json.RawMessage(`{"title":"Verify","schedule":{"interval":1,"lastRecurredAt":"2026-12-07"}}`)
+	liveWithoutCursor := json.RawMessage(`{"title":"Verify","schedule":{"interval":1}}`)
+	liveWithNullCursor := json.RawMessage(`{"title":"Verify","schedule":{"interval":1,"lastRecurredAt":null}}`)
+
+	t.Run("omitted configured cursor adopts live cursor", func(t *testing.T) {
+		sched := map[string]any{"interval": float64(1)}
+		applyLiveRecurringLastRecurredAt(sched, liveWithCursor)
+		if sched["lastRecurredAt"] != "2026-12-07" {
+			t.Fatalf("expected live cursor %q, got %v", "2026-12-07", sched["lastRecurredAt"])
+		}
+	})
+
+	t.Run("stale configured cursor replaced by live cursor", func(t *testing.T) {
+		sched := map[string]any{"interval": float64(1), "lastRecurredAt": "2025-07-07"}
+		applyLiveRecurringLastRecurredAt(sched, liveWithCursor)
+		if sched["lastRecurredAt"] != "2026-12-07" {
+			t.Fatalf("expected live cursor %q, got %v", "2026-12-07", sched["lastRecurredAt"])
+		}
+	})
+
+	t.Run("null configured cursor replaced by live cursor", func(t *testing.T) {
+		sched := map[string]any{"interval": float64(1), "lastRecurredAt": nil}
+		applyLiveRecurringLastRecurredAt(sched, liveWithCursor)
+		if sched["lastRecurredAt"] != "2026-12-07" {
+			t.Fatalf("expected live cursor %q, got %v", "2026-12-07", sched["lastRecurredAt"])
+		}
+	})
+
+	t.Run("stale configured cursor deleted when live has no cursor", func(t *testing.T) {
+		sched := map[string]any{"interval": float64(1), "lastRecurredAt": "2025-07-07"}
+		applyLiveRecurringLastRecurredAt(sched, liveWithoutCursor)
+		if _, ok := sched["lastRecurredAt"]; ok {
+			t.Fatalf("expected lastRecurredAt to be deleted, got %v", sched["lastRecurredAt"])
+		}
+	})
+
+	t.Run("null configured cursor deleted when live cursor is null", func(t *testing.T) {
+		sched := map[string]any{"interval": float64(1), "lastRecurredAt": nil}
+		applyLiveRecurringLastRecurredAt(sched, liveWithNullCursor)
+		if _, ok := sched["lastRecurredAt"]; ok {
+			t.Fatalf("expected lastRecurredAt to be deleted, got %v", sched["lastRecurredAt"])
+		}
+	})
+}

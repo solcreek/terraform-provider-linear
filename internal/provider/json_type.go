@@ -276,6 +276,16 @@ func extractRecurringLastRecurredAt(raw json.RawMessage) (any, bool) {
 	return val, true
 }
 
+// applyLiveRecurringLastRecurredAt overwrites schedule.lastRecurredAt with Linear's live cursor,
+// or removes any configured cursor when Linear has not recorded one yet.
+func applyLiveRecurringLastRecurredAt(sched map[string]any, liveRaw json.RawMessage) {
+	if lastRecurredAt, ok := extractRecurringLastRecurredAt(liveRaw); ok {
+		sched["lastRecurredAt"] = lastRecurredAt
+	} else {
+		delete(sched, "lastRecurredAt")
+	}
+}
+
 // decodeTemplateData converts Linear's wire payload into a canonical JSON string suitable for HCL / jsonencode comparison.
 func decodeTemplateData(raw json.RawMessage) (normalizedJSONValue, error) {
 	parsed, err := decodeRawJSONAny(raw)
