@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `linear_workflow_state`: accept built-in `"duplicate"` workflow state type for `adopt_existing = true` and `import`, while rejecting direct creation without `adopt_existing` like `"triage"` ([#1](https://github.com/solcreek/terraform-provider-linear/issues/1)).
+- `linear_template`: accept `"recurringIssue"` template type, ignore Linear's server-managed `schedule.lastRecurredAt` cursor during drift detection and import, and preserve the live cursor across `template_data` updates ([#2](https://github.com/solcreek/terraform-provider-linear/issues/2)).
+
 ## [0.2.0] - 2026-12-06
 
 ### Added

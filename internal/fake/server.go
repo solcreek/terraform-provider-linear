@@ -561,6 +561,7 @@ func (s *Server) createTeamLocked(input map[string]any, copyFromTeamID string) (
 		{"In Progress", "started", "#f2c94c", 0},
 		{"Done", "completed", "#5e6ad2", 0},
 		{"Canceled", "canceled", "#95a2b3", 0},
+		{"Duplicate", "duplicate", "#95a2b3", 5},
 	}
 	if team.TriageEnabled {
 		defaults = append(defaults, struct {
@@ -642,8 +643,8 @@ func (s *Server) createWorkflowStateLocked(input map[string]any) (*linear.Workfl
 	if _, ok := s.teams[teamID]; !ok {
 		return nil, &fakeError{code: "NOT_FOUND", message: "Entity not found: Team"}
 	}
-	if stype == "triage" {
-		return nil, &fakeError{code: "INPUT_ERROR", message: "Cannot create a workflow state with type triage directly"}
+	if stype == "triage" || stype == "duplicate" {
+		return nil, &fakeError{code: "INPUT_ERROR", message: fmt.Sprintf("Cannot create a workflow state with type %s directly", stype)}
 	}
 	for _, existing := range s.states {
 		if existing.ArchivedAt == nil && existing.Team != nil && existing.Team.ID == teamID && strings.EqualFold(existing.Name, name) {

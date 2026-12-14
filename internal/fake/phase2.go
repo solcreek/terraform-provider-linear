@@ -557,6 +557,63 @@ func (s *Server) updateWebhookLocked(id string, input map[string]any) (*linear.W
 	return &cp, nil
 }
 
+// SetTemplateLastRecurredAtExternal mutates schedule.lastRecurredAt on a stored fake template
+// to simulate Linear's recurring-issue scheduler running out of band.
+func (s *Server) SetTemplateLastRecurredAtExternal(id, lastRecurredAt string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	tpl, ok := s.templates[id]
+	if !ok || tpl.ArchivedAt != nil {
+		return fmt.Errorf("template %q not found", id)
+	}
+	data, err := decodeTemplateDataMap(tpl.TemplateData)
+	if err != nil {
+		return err
+	}
+	sched, ok := data["schedule"].(map[string]any)
+	if !ok {
+		sched = map[string]any{}
+		data["schedule"] = sched
+	}
+	sched["lastRecurredAt"] = lastRecurredAt
+	tdRaw, ferr := encodeTemplateDataAsLinearWire(data)
+	if ferr != nil {
+		return fmt.Errorf("%s", ferr.message)
+	}
+	tpl.TemplateData = tdRaw
+	tpl.UpdatedAt = s.nextTimeLocked()
+	return nil
+}
+
+// GetTemplateDataMap decodes and returns a fake template's stored templateData JSON object.
+func (s *Server) GetTemplateDataMap(id string) (map[string]any, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	tpl, ok := s.templates[id]
+	if !ok {
+		return nil, fmt.Errorf("template %q not found", id)
+	}
+	return decodeTemplateDataMap(tpl.TemplateData)
+}
+
+func decodeTemplateDataMap(raw json.RawMessage) (map[string]any, error) {
+	var asString string
+	if err := json.Unmarshal(raw, &asString); err == nil {
+		var m map[string]any
+		if err := json.Unmarshal([]byte(asString), &m); err != nil {
+			return nil, err
+		}
+		return m, nil
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
 func encodeTemplateDataAsLinearWire(v any) (json.RawMessage, *fakeError) {
 	// Real Linear GraphQL returns templateData as a JSON string inside JSON!
 	rawBytes, err := json.Marshal(v)
