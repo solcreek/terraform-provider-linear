@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-13
+
 ### Fixed
 - `linear_workflow_state`: accept built-in `"duplicate"` workflow state type for `adopt_existing = true` and `import`, while rejecting direct creation without `adopt_existing` like `"triage"` ([#1](https://github.com/solcreek/terraform-provider-linear/issues/1)).
 - `linear_template`: accept `"recurringIssue"` template type, ignore Linear's server-managed `schedule.lastRecurredAt` cursor during drift detection and import, and preserve the live cursor across `template_data` updates ([#2](https://github.com/solcreek/terraform-provider-linear/issues/2)).
@@ -30,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Declarative `import {}` support with human-readable import IDs (`<team_key>`, `<team_key>:<state_name>`, `<label_name>`, `<team_key>:<label_name>`).
 - In-memory fake Linear GraphQL server (`internal/fake`) and OpenTofu v1.12.6 acceptance test suite.
 
-[unreleased]: https://github.com/solcreek/terraform-provider-linear/compare/v0.2.0...HEAD
+[unreleased]: https://github.com/solcreek/terraform-provider-linear/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/solcreek/terraform-provider-linear/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/solcreek/terraform-provider-linear/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/solcreek/terraform-provider-linear/releases/tag/v0.1.0
